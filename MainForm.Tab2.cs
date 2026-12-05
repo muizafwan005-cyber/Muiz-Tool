@@ -74,12 +74,42 @@ public sealed partial class MainForm
     // =========================================================
 
     private CheckBox autoNpcCheck = null!;
+
     private RadioButton npcBelsRadio = null!;
     private RadioButton npcCoraRadio = null!;
     private RadioButton npcAccRadio = null!;
+
     private Label npcBelsAddressLabel = null!;
     private Label npcCoraAddressLabel = null!;
     private Label npcAccAddressLabel = null!;
+
+    // Jenis NPC (nama NpcKind dipilih agar tidak bentrok dengan enum lain)
+    private enum NpcKind
+    {
+        Amunisi, Bank, Tool,
+        Umt, Potion, Vendor,
+        Hero, BabiEmas
+    }
+
+    // Teks tombol + urutan tampilan (3 kolom x 3 baris)
+    private static readonly (NpcKind Kind, string Text)[] NpcKindLayout =
+    {
+        (NpcKind.Amunisi, "NPC Amunisi"),
+        (NpcKind.Bank,    "NPC Bank"),
+        (NpcKind.Tool,    "NPC Tool"),
+        (NpcKind.Umt,     "NPC UMT"),
+        (NpcKind.Potion,  "NPC Potion"),
+        (NpcKind.Vendor,  "NPC Vendor"),
+        (NpcKind.Hero,    "NPC Hero"),
+        (NpcKind.BabiEmas,"NPC Babi Emas"),
+    };
+
+    // true  = hanya 1 jenis NPC yang boleh aktif (klik yang baru -> yang lama mati)
+    // false = semua jenis NPC boleh aktif bersamaan
+    private const bool NpcKindExclusive = true;
+
+    private readonly Dictionary<(NpcTarget Target, NpcKind Kind), CheckBox> npcKindChecks = new();
+    private bool npcKindUpdating;
 
     private void BuildAutoNpcSection(
         Panel panel,
@@ -91,157 +121,94 @@ public sealed partial class MainForm
                 "Auto NPC",
                 y);
 
+        const int BlockHeight = 130;
+        int top = y + 32;
 
-        // -----------------------------------------------------
-        // NPC TARGET
-        // -----------------------------------------------------
+        BuildNpcBlock(panel, NpcTarget.Bels, "NPC BELS", top,
+            false, out npcBelsRadio, out npcBelsAddressLabel);
 
-        npcBelsRadio =
-            new RadioButton
-            {
-                AutoSize = true,
-                Text = "NPC BELS",
-                Location =
-                    new Point(
-                        30,
-                        y + 32),
-                ForeColor =
-                    Color.White,
-                BackColor =
-                    Color.Transparent,
-                Enabled = false
-            };
+        BuildNpcBlock(panel, NpcTarget.Cora, "NPC CORA", top + BlockHeight,
+            false, out npcCoraRadio, out npcCoraAddressLabel);
 
-        npcBelsAddressLabel =
-            new Label
-            {
-                AutoSize = false,
-                Text = "Address: -",
-                Location =
-                    new Point(
-                        48,
-                        y + 53),
-                Size =
-                    new Size(
-                        245,
-                        18),
-                ForeColor =
-                    ForeColorDim,
-                BackColor =
-                    Color.Transparent,
-                Font =
-                    new Font(
-                        "Segoe UI",
-                        8F,
-                        FontStyle.Regular)
-            };
+        BuildNpcBlock(panel, NpcTarget.Acc, "NPC ACC", top + BlockHeight * 2,
+            true, out npcAccRadio, out npcAccAddressLabel);
 
-
-        npcCoraRadio =
-            new RadioButton
-            {
-                AutoSize = true,
-                Text = "NPC CORA",
-                Location =
-                    new Point(
-                        30,
-                        y + 80),
-                ForeColor =
-                    Color.White,
-                BackColor =
-                    Color.Transparent,
-                Enabled = false
-            };
-
-        npcCoraAddressLabel =
-            new Label
-            {
-                AutoSize = false,
-                Text = "Address: -",
-                Location =
-                    new Point(
-                        48,
-                        y + 101),
-                Size =
-                    new Size(
-                        245,
-                        18),
-                ForeColor =
-                    ForeColorDim,
-                BackColor =
-                    Color.Transparent,
-                Font =
-                    new Font(
-                        "Segoe UI",
-                        8F,
-                        FontStyle.Regular)
-            };
-
-
-        npcAccRadio =
-            new RadioButton
-            {
-                AutoSize = true,
-                Text = "NPC ACC",
-                Location =
-                    new Point(
-                        30,
-                        y + 128),
-                ForeColor =
-                    Color.White,
-                BackColor =
-                    Color.Transparent,
-                Checked = true,
-                Enabled = false
-            };
-
-        npcAccAddressLabel =
-            new Label
-            {
-                AutoSize = false,
-                Text = "Address: -",
-                Location =
-                    new Point(
-                        48,
-                        y + 149),
-                Size =
-                    new Size(
-                        245,
-                        18),
-                ForeColor =
-                    ForeColorDim,
-                BackColor =
-                    Color.Transparent,
-                Font =
-                    new Font(
-                        "Segoe UI",
-                        8F,
-                        FontStyle.Regular)
-            };
-
-
-        panel.Controls.Add(
-            npcBelsRadio);
-
-        panel.Controls.Add(
-            npcBelsAddressLabel);
-
-        panel.Controls.Add(
-            npcCoraRadio);
-
-        panel.Controls.Add(
-            npcCoraAddressLabel);
-
-        panel.Controls.Add(
-            npcAccRadio);
-
-        panel.Controls.Add(
-            npcAccAddressLabel);
-
-        y += 190;
+        y = top + BlockHeight * 3 + 10;
 
         autoNpcCheck.CheckedChanged +=
             AutoNpcCheck_CheckedChanged;
+    }
+
+    private void BuildNpcBlock(
+        Panel panel,
+        NpcTarget target,
+        string title,
+        int top,
+        bool isDefault,
+        out RadioButton radio,
+        out Label addressLabel)
+    {
+        radio = new RadioButton
+        {
+            AutoSize = true,
+            Text = title,
+            Location = new Point(30, top),
+            ForeColor = Color.White,
+            BackColor = Color.Transparent,
+            Checked = isDefault,
+            Enabled = false
+        };
+
+        addressLabel = new Label
+        {
+            AutoSize = false,
+            Text = "Address: -",
+            Location = new Point(48, top + 21),
+            Size = new Size(245, 18),
+            ForeColor = ForeColorDim,
+            BackColor = Color.Transparent,
+            Font = new Font("Segoe UI", 8F, FontStyle.Regular)
+        };
+
+        panel.Controls.Add(radio);
+        panel.Controls.Add(addressLabel);
+
+        // Grid 3 kolom
+        const int StartX = 48;
+        const int ColWidth = 82;
+        const int RowHeight = 22;
+        int gridTop = top + 46;
+
+        for (int i = 0; i < NpcKindLayout.Length; i++)
+        {
+            var (kind, text) = NpcKindLayout[i];
+
+            // NPC Babi Emas hanya ada untuk target ACC.
+            if (kind == NpcKind.BabiEmas && target != NpcTarget.Acc)
+                continue;
+
+            var box = new CheckBox
+            {
+                AutoSize = false,
+                Text = text,
+                Size = new Size(i == 7 ? 110 : ColWidth, 20),
+                Location = new Point(
+                    StartX + (i % 3) * ColWidth,
+                    gridTop + (i / 3) * RowHeight),
+                ForeColor = Color.White,
+                BackColor = Color.Transparent,
+                Font = new Font("Segoe UI", 8F, FontStyle.Regular),
+                Enabled = false
+            };
+
+            var t = target;
+            var k = kind;
+            var b = box;
+            box.CheckedChanged += (s, e) => NpcKindCheck_CheckedChanged(t, k, b);
+
+            npcKindChecks[(target, kind)] = box;
+            panel.Controls.Add(box);
+        }
     }
 
     private void AutoNpcCheck_CheckedChanged(
@@ -250,155 +217,194 @@ public sealed partial class MainForm
     {
         if (features == null)
         {
-            ResetCheckBox(
-                autoNpcCheck,
-                false);
-
-            SetNpcTargetControlsEnabled(
-                false);
-
+            ResetCheckBox(autoNpcCheck, false);
+            SetNpcTargetControlsEnabled(false);
             ResetNpcAddressLabels();
-
             return;
         }
 
         try
         {
-            bool enabled =
-                autoNpcCheck.Checked;
-
-
-            // =================================================
-            // AUTO NPC OFF
-            // =================================================
-
-            if (!enabled)
+            // ---------------- AUTO NPC OFF ----------------
+            if (!autoNpcCheck.Checked)
             {
-                SetNpcTargetControlsEnabled(
-                    false);
-
+                TurnOffAllNpcKinds();
+                SetNpcTargetControlsEnabled(false);
                 ResetNpcAddressLabels();
-
-                statusLabel.Text =
-                    "Status: Auto NPC OFF";
-
+                statusLabel.Text = "Status: Auto NPC OFF";
                 return;
             }
 
+            // ---------------- AUTO NPC ON -----------------
+            var result = features.FindNpc();
 
-            // =================================================
-            // AUTO NPC ON
-            // =================================================
-
-            var result =
-                features.FindNpc();
-
-
-            // Tampilkan address hasil FindNpc()
-            UpdateNpcAddressLabels(
-                result.Bels,
-                result.Cora,
-                result.Acc);
-
-
-            SetNpcTargetControlsEnabled(
-                true);
-
+            UpdateNpcAddressLabels(result.Bels, result.Cora, result.Acc);
+            SetNpcTargetControlsEnabled(true);
 
             statusLabel.Text =
-                $"Status: Auto NPC ready → " +
+                "Status: Auto NPC ready → " +
                 $"B 0x{result.Bels.ToInt64():X8} | " +
                 $"C 0x{result.Cora.ToInt64():X8} | " +
                 $"A 0x{result.Acc.ToInt64():X8}";
-
 
             MessageBox.Show(
                 this,
                 "AUTO NPC RESULT\r\n\r\n" +
                 $"NPC Bels : 0x{result.Bels.ToInt64():X8}\r\n" +
                 $"NPC Cora : 0x{result.Cora.ToInt64():X8}\r\n" +
-                $"NPC ACC  : 0x{result.Acc.ToInt64():X8}",
+                $"NPC ACC : 0x{result.Acc.ToInt64():X8}",
                 "Auto NPC",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
-            SetNpcTargetControlsEnabled(
-                false);
-
+            TurnOffAllNpcKinds();
+            SetNpcTargetControlsEnabled(false);
             ResetNpcAddressLabels();
+            HandleFeatureError("Auto NPC", ex);
+            ResetCheckBox(autoNpcCheck, false);
+        }
+    }
 
-            HandleFeatureError(
-                "Auto NPC",
-                ex);
+    // ---------------------------------------------------------
+    // Klik salah satu jenis NPC (Amunisi, Bank, Tool, ...)
+    // ---------------------------------------------------------
+    private void NpcKindCheck_CheckedChanged(
+        NpcTarget target,
+        NpcKind kind,
+        CheckBox box)
+    {
+        if (npcKindUpdating)
+            return;
 
-            ResetCheckBox(
-                autoNpcCheck,
-                false);
+        // Harus Auto NPC ON dulu
+        if (features == null || !autoNpcCheck.Checked)
+        {
+            SetNpcKindCheck(box, false);
+            return;
+        }
+
+        try
+        {
+            bool on = box.Checked;
+
+            if (on && NpcKindExclusive)
+            {
+                // matikan jenis NPC lain yang sedang aktif
+                foreach (var kv in npcKindChecks)
+                {
+                    if (kv.Value == box || !kv.Value.Checked)
+                        continue;
+
+                    SetNpcKindCheck(kv.Value, false);
+                    ApplyNpcKind(kv.Key.Target, kv.Key.Kind, false);
+                }
+            }
+
+            if (on)
+                SelectNpcRadio(target); // supaya GetSelectedNpcTarget() ikut berubah
+
+            ApplyNpcKind(target, kind, on);
+
+            statusLabel.Text =
+                $"Status: {NpcKindText(kind)} ({target}) {(on ? "ON" : "OFF")}";
+        }
+        catch (Exception ex)
+        {
+            HandleFeatureError($"{NpcKindText(kind)} ({target})", ex);
+            SetNpcKindCheck(box, false);
+        }
+    }
+
+    // ---------------------------------------------------------
+    // ON  -> tulis perintah NPC ke address target
+    //        (index perintah = urutan enum NpcKind, sama dengan
+    //         urutan lama hotkey: 7,0,-,=,F12,8,F11,Babi Emas)
+    // OFF -> kembalikan byte asli NPC target
+    // ---------------------------------------------------------
+    private void ApplyNpcKind(
+        NpcTarget target,
+        NpcKind kind,
+        bool enabled)
+    {
+        if (features == null)
+            return;
+
+        if (enabled)
+            features.ExecuteNpcCommand((int)kind, target);
+        else
+            features.RestoreNpc(target);
+    }
+
+    private static string NpcKindText(NpcKind kind)
+    {
+        foreach (var item in NpcKindLayout)
+        {
+            if (item.Kind == kind)
+                return item.Text;
+        }
+        return kind.ToString();
+    }
+
+    private void SetNpcKindCheck(CheckBox box, bool value)
+    {
+        npcKindUpdating = true;
+        try { box.Checked = value; }
+        finally { npcKindUpdating = false; }
+    }
+
+    private void TurnOffAllNpcKinds()
+    {
+        foreach (var kv in npcKindChecks)
+        {
+            if (!kv.Value.Checked)
+                continue;
+
+            SetNpcKindCheck(kv.Value, false);
+
+            try { ApplyNpcKind(kv.Key.Target, kv.Key.Kind, false); }
+            catch { /* abaikan saat shutdown */ }
+        }
+    }
+
+    private void SelectNpcRadio(NpcTarget target)
+    {
+        switch (target)
+        {
+            case NpcTarget.Bels: npcBelsRadio.Checked = true; break;
+            case NpcTarget.Cora: npcCoraRadio.Checked = true; break;
+            default:             npcAccRadio.Checked = true;  break;
         }
     }
 
     private void SetNpcTargetControlsEnabled(
         bool enabled)
     {
-        if (npcBelsRadio != null)
-        {
-            npcBelsRadio.Enabled =
-                enabled;
-        }
+        if (npcBelsRadio != null) npcBelsRadio.Enabled = enabled;
+        if (npcCoraRadio != null) npcCoraRadio.Enabled = enabled;
+        if (npcAccRadio  != null) npcAccRadio.Enabled  = enabled;
 
-        if (npcCoraRadio != null)
-        {
-            npcCoraRadio.Enabled =
-                enabled;
-        }
-
-        if (npcAccRadio != null)
-        {
-            npcAccRadio.Enabled =
-                enabled;
-        }
+        foreach (var box in npcKindChecks.Values)
+            box.Enabled = enabled;
     }
 
     private NpcTarget GetSelectedNpcTarget()
     {
-        if (
-            npcBelsRadio != null &&
-            npcBelsRadio.Checked)
-        {
+        if (npcBelsRadio != null && npcBelsRadio.Checked)
             return NpcTarget.Bels;
-        }
 
-        if (
-            npcCoraRadio != null &&
-            npcCoraRadio.Checked)
-        {
+        if (npcCoraRadio != null && npcCoraRadio.Checked)
             return NpcTarget.Cora;
-        }
 
         return NpcTarget.Acc;
     }
 
     private void ResetNpcAddressLabels()
     {
-        if (npcBelsAddressLabel != null)
-        {
-            npcBelsAddressLabel.Text =
-                "Address: -";
-        }
-
-        if (npcCoraAddressLabel != null)
-        {
-            npcCoraAddressLabel.Text =
-                "Address: -";
-        }
-
-        if (npcAccAddressLabel != null)
-        {
-            npcAccAddressLabel.Text =
-                "Address: -";
-        }
+        if (npcBelsAddressLabel != null) npcBelsAddressLabel.Text = "Address: -";
+        if (npcCoraAddressLabel != null) npcCoraAddressLabel.Text = "Address: -";
+        if (npcAccAddressLabel  != null) npcAccAddressLabel.Text  = "Address: -";
     }
 
     private void UpdateNpcAddressLabels(
@@ -407,22 +413,13 @@ public sealed partial class MainForm
         IntPtr acc)
     {
         if (npcBelsAddressLabel != null)
-        {
-            npcBelsAddressLabel.Text =
-                $"Address: 0x{bels.ToInt64():X8}";
-        }
+            npcBelsAddressLabel.Text = $"Address: 0x{bels.ToInt64():X8}";
 
         if (npcCoraAddressLabel != null)
-        {
-            npcCoraAddressLabel.Text =
-                $"Address: 0x{cora.ToInt64():X8}";
-        }
+            npcCoraAddressLabel.Text = $"Address: 0x{cora.ToInt64():X8}";
 
         if (npcAccAddressLabel != null)
-        {
-            npcAccAddressLabel.Text =
-                $"Address: 0x{acc.ToInt64():X8}";
-        }
+            npcAccAddressLabel.Text = $"Address: 0x{acc.ToInt64():X8}";
     }
 
     // =========================================================
