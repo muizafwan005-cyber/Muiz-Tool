@@ -1032,6 +1032,29 @@ public void SetPlayerPointerOffset(long baseOffset)
 
 
     // =========================================================
+    // NPC RESTORE - kembalikan byte asli NPC (dipakai saat
+    // tombol jenis NPC di Tab 2 dimatikan)
+    // =========================================================
+
+    public void RestoreNpc(
+        NpcTarget target)
+    {
+        IntPtr address =
+            target switch
+            {
+                NpcTarget.Bels => npcBels,
+                NpcTarget.Cora => npcCora,
+                _ => npcAcc
+            };
+
+        if (address == IntPtr.Zero)
+            return;
+
+        Restore(address);
+    }
+
+
+    // =========================================================
     // NPC WRITE
     // =========================================================
 
