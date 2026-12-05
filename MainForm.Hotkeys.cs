@@ -271,6 +271,10 @@ public sealed partial class MainForm
 
     private void CheckAndRunHotkey(uint virtualKey)
     {
+        // NPC sekarang dikontrol dari Tab 2 (Auto NPC), bukan hotkey.
+        return;
+
+#pragma warning disable CS0162
         // Multi karakter: hanya window yang game-nya aktif yang menjalankan hotkey.
         if (!HotkeyAllowedHere())
             return;
@@ -307,6 +311,7 @@ public sealed partial class MainForm
 
             break;
         }
+#pragma warning restore CS0162
     }
 
     private static Keys GetCurrentModifiers()
@@ -459,127 +464,11 @@ public sealed partial class MainForm
 
         panel.Controls.Add(info);
 
-        int y = 82;
-
-        npc7HotkeyBox = AddHotkeyRow(
-            panel, "NPC Amunisi", HotkeyAction.Npc7, y);
-        y += 72;
-
-        npc0HotkeyBox = AddHotkeyRow(
-            panel, "NPC Bank", HotkeyAction.Npc0, y);
-        y += 72;
-
-        npcMinusHotkeyBox = AddHotkeyRow(
-            panel, "NPC TOOL", HotkeyAction.NpcMinus, y);
-        y += 72;
-
-        npcEqualsHotkeyBox = AddHotkeyRow(
-            panel, "NPC UMT", HotkeyAction.NpcEquals, y);
-        y += 72;
-
-        npcF12HotkeyBox = AddHotkeyRow(
-            panel, "NPC Potion", HotkeyAction.NpcF12, y);
-        y += 72;
-
-        npc8HotkeyBox = AddHotkeyRow(
-            panel, "NPC Vendor", HotkeyAction.Npc8, y);
-        y += 72;
-
-        npcF11HotkeyBox = AddHotkeyRow(
-            panel, "NPC Hero", HotkeyAction.NpcF11, y);
-        y += 72;
-
-        npcBabiEmasHotkeyBox = AddHotkeyRow(
-            panel, "NPC Babi Emas (ACC)", HotkeyAction.NpcBabiEmas, y);
-        // Jarak ekstra agar RESET HOTKEY / SIMPAN berada di bawah slot terakhir
-        y += 100;
-
-        var resetButton = new Button
-        {
-            Text = "RESET HOTKEY",
-            Location = new Point(8, y),
-            Size = new Size(130, 30),
-            FlatStyle = FlatStyle.Flat,
-            BackColor = BackColorInput,
-            ForeColor = ForeColorMain
-        };
-
-        resetButton.FlatAppearance.BorderSize = 0;
-        resetButton.Click += (_, _) => ResetHotkeysToDefault();
-        panel.Controls.Add(resetButton);
-
-        var saveButton = new Button
-        {
-            Text = "SIMPAN",
-            Location = new Point(145, y),
-            Size = new Size(130, 30),
-            FlatStyle = FlatStyle.Flat,
-            BackColor = BackColorInput,
-            ForeColor = ForeColorMain
-        };
-
-        saveButton.FlatAppearance.BorderSize = 0;
-        saveButton.Click += (_, _) =>
-        {
-            SaveHotkeys();
-            statusLabel.Text = "Status: Setting hotkey tersimpan";
-        };
-
-        panel.Controls.Add(saveButton);
-
-        y += 48;
-
-        var note = new Label
-        {
-            Text = "Hotkey bekerja secara global selama RF Tool aktif.",
-            AutoSize = false,
-            Location = new Point(8, y),
-            Size = new Size(295, 45),
-            ForeColor = ForeColorDim
-        };
-
-        panel.Controls.Add(note);
-    }
-
-    private HotkeyTextBox AddHotkeyRow(
-        Control parent,
-        string name,
-        HotkeyAction action,
-        int y)
-    {
-        var label = new Label
-        {
-            Text = name,
-            AutoSize = false,
-            Location = new Point(8, y),
-            Size = new Size(170, 22),
-            ForeColor = ForeColorMain
-        };
-
-        parent.Controls.Add(label);
-
-        var hotkeyBox = new HotkeyTextBox
-        {
-            Location = new Point(8, y + 25),
-            Size = new Size(180, 27),
-            BackColor = BackColorInput,
-            ForeColor = ForeColorMain,
-            BorderStyle = BorderStyle.FixedSingle,
-            TextAlign = HorizontalAlignment.Center
-        };
-
-        parent.Controls.Add(hotkeyBox);
-
-        hotkeyBox.Enter += (_, _) =>
-            BeginHotkeyCapture(action, hotkeyBox);
-
-        hotkeyBox.KeyDown += (_, e) =>
-            CaptureHotkey(action, hotkeyBox, e);
-
-        hotkeyBox.Leave += (_, _) =>
-            EndHotkeyCapture(action, hotkeyBox);
-
-        return hotkeyBox;
+        info.Text =
+            "Pengaktifan NPC sekarang dilakukan di Tab 2 (Auto NPC). " +
+            "Aktifkan Auto NPC, lalu klik jenis NPC yang diinginkan " +
+            "di bawah NPC BELS / CORA / ACC. Hotkey NPC tidak dipakai lagi.";
+        info.Size = new Size(295, 90);
     }
 
     // 6. CAPTURE HOTKEY
