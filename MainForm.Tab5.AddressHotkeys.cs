@@ -971,20 +971,7 @@ public sealed partial class MainForm
                 return;
             }
 
-            // Hindari bentrok dengan hotkey NPC (Tab 3)
-            foreach (HotkeyDefinition npc in hotkeys.Values)
-            {
-                if (npc.Key == capturedKey && npc.Modifiers == capturedModifiers)
-                {
-                    MessageBox.Show(
-                        form,
-                        "Hotkey tersebut sudah dipakai fitur NPC (Tab 3).",
-                        "Hotkey bentrok",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
-                    return;
-                }
-            }
+            // Hotkey NPC (Tab 3) sudah tidak dipakai, jadi tidak ada cek bentrok.
 
             var action = (AddressHotkeyAction)actionBox.SelectedIndex;
             string value = valueBox.Enabled ? valueBox.Text.Trim() : "";
