@@ -174,8 +174,8 @@ public sealed partial class MainForm
         panel.Controls.Add(addressLabel);
 
         // Grid 3 kolom
-        const int StartX = 48;
-        const int ColWidth = 82;
+        const int StartX = 30;
+        const int ColWidth = 94;
         const int RowHeight = 22;
         int gridTop = top + 46;
 
@@ -189,9 +189,8 @@ public sealed partial class MainForm
 
             var box = new CheckBox
             {
-                AutoSize = false,
+                AutoSize = true,
                 Text = text,
-                Size = new Size(i == 7 ? 110 : ColWidth, 20),
                 Location = new Point(
                     StartX + (i % 3) * ColWidth,
                     gridTop + (i / 3) * RowHeight),
