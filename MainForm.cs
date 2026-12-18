@@ -116,6 +116,8 @@ public sealed partial class MainForm : Form
                 FontStyle.Regular);
     
         BuildInterface();
+
+        LoadSavedBasePointer();
     
         freezeTimer =
             new System.Windows.Forms.Timer
@@ -303,7 +305,7 @@ public sealed partial class MainForm : Form
         
         basePointerTextBox = new TextBox
         {
-            Text = "RF_Online.bin+C28B40",
+            Text = "RF_Online.bin+CA5BC0",
             Location = new Point(10, 74),
             Size = new Size(185, 25),
             BackColor = BackColorInput,
@@ -342,50 +344,6 @@ public sealed partial class MainForm : Form
         basePointerLockButton.Click += BasePointerLockButton_Click;
 
         topPanel.Controls.Add(basePointerLockButton);
-
-        // Base Pointer khusus Private Advance
-        var privateAdvanceBasePointerLabel = new Label
-        {
-            Text = "PRIVATE ADVANCE BASE POINTER",
-            AutoSize = true,
-            Location = new Point(340, 57),
-            ForeColor = ForeColorDim
-        };
-        topPanel.Controls.Add(privateAdvanceBasePointerLabel);
-        
-        privateAdvanceBasePointerTextBox = new TextBox
-        {
-            Location = new Point(340, 74),
-            Size = new Size(185, 25),
-            BackColor = BackColorInput,
-            ForeColor = ForeColorMain
-        };
-        topPanel.Controls.Add(privateAdvanceBasePointerTextBox);
-        
-        privateAdvanceSaveBasePointerButton = new Button
-        {
-            Text = "SAVE",
-            Location = new Point(530, 73),
-            Size = new Size(65, 27),
-            FlatStyle = FlatStyle.Flat,
-            BackColor = BackColorInput,
-            ForeColor = ForeColorMain
-        };
-        privateAdvanceSaveBasePointerButton.FlatAppearance.BorderSize = 0;
-        privateAdvanceSaveBasePointerButton.Click +=
-            (_, _) => SavePrivateAdvanceBasePointer();
-        
-        topPanel.Controls.Add(privateAdvanceSaveBasePointerButton);
-        
-        privateAdvanceBasePointerStatusLabel = new Label
-        {
-            AutoSize = false,
-            Location = new Point(340, 104),
-            Size = new Size(480, 18),
-            ForeColor = ForeColorDim,
-            Text = "Private Advance: belum divalidasi"
-        };
-        topPanel.Controls.Add(privateAdvanceBasePointerStatusLabel);
 
         // Saat aplikasi dibuka, Base Pointer selalu terkunci.
         SetBasePointerLocked(true);
@@ -712,6 +670,8 @@ public sealed partial class MainForm : Form
                 new FeatureManager(
                     memory);
 
+            ApplySavedBasePointerOnAttach();
+
             SetTab2Checks(
                 false);
 
@@ -727,8 +687,6 @@ public sealed partial class MainForm : Form
             attachButton.Text =
                 "ATTACHED";
 
-            UpdatePrivateAdvanceStatus();
-                
             UpdateRFClickerButtons();
         }
         catch (Exception ex)
@@ -840,8 +798,6 @@ public sealed partial class MainForm : Form
 
         statusLabel.Text =
             "Status: Not attached";
-
-        UpdatePrivateAdvanceStatus();
     }
 
     private void MainForm_FormClosing(
