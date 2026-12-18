@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using RFTool.RFClicker;
 
@@ -268,6 +269,10 @@ public sealed partial class MainForm
                         delay));
             }
 
+            // Bawa jendela game ke depan supaya langsung menerima tombol
+            // tanpa perlu diklik manual.
+            BringRFWindowToFront(targetWindow);
+
             rfClickerEngine.Start(
                 targetWindow,
                 bindings);
@@ -290,6 +295,32 @@ public sealed partial class MainForm
 
             UpdateRFClickerButtons();
         }
+    }
+
+    // =====================================================
+    // BRING GAME WINDOW TO FRONT
+    // =====================================================
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    private static void BringRFWindowToFront(IntPtr hWnd)
+    {
+        const int SW_RESTORE = 9;
+
+        if (IsIconic(hWnd))
+            ShowWindow(hWnd, SW_RESTORE);
+
+        SetForegroundWindow(hWnd);
+
+        // Beri waktu singkat agar game benar-benar aktif.
+        System.Threading.Thread.Sleep(250);
     }
 
     // =====================================================
