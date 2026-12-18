@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -61,7 +60,7 @@ public sealed class RFClickerEngine : IDisposable
         foreach (var binding in validBindings)
         {
             if (binding.DelayMs < 1 ||
-                binding.DelayMs > 60000)
+                binding.DelayMs > 86400000)
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(bindings));
