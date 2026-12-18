@@ -15,16 +15,17 @@ public enum NpcTarget
 
 public sealed class FeatureManager
 {
-private long playerPointerOffset = 0xC28B40;
+private long playerPointerOffset = 0xCA5BC0;
 
 public long PlayerPointerOffset => playerPointerOffset;
 
-public void SetPlayerPointerOffset(long baseOffset)
+public void SetPlayerPointerOffset(long baseOffset, bool validate = true)
 {
     if (baseOffset < 0)
         throw new ArgumentOutOfRangeException(nameof(baseOffset));
 
-    memory.ResolvePointer32(baseOffset, 0);
+    if (validate)
+        memory.ResolvePointer32(baseOffset, 0);
 
     playerPointerOffset = baseOffset;
 }
@@ -2224,7 +2225,7 @@ public void SetPlayerPointerOffset(long baseOffset)
         public IntPtr InitializeScrollZoom()
         {
             scrollZoomAddress =
-                memory.ModuleAddress(0xC9F960);
+                memory.ModuleAddress(0xCA5AE0);
     
             float currentValue =
                 memory.ReadFloat(scrollZoomAddress);
