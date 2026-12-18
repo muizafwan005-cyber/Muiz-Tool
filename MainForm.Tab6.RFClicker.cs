@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -86,6 +85,13 @@ public sealed partial class MainForm
                 ForeColor = ForeColorMain,
                 Cursor = Cursors.Hand,
                 TabStop = true
+            };
+
+            // Tab, panah, dll. biasanya dipakai Windows untuk pindah fokus,
+            // jadi tidak sampai ke KeyDown. Tandai sebagai input biasa.
+            hotkeyBox.PreviewKeyDown += (_, e) =>
+            {
+                e.IsInputKey = true;
             };
 
             hotkeyBox.KeyDown += (_, e) =>
