@@ -11,16 +11,12 @@ public sealed partial class MainForm
     // =========================================================
     // MULTI KARAKTER
     //
-    // Header menampilkan nickname karakter (dibaca dari Tab 1: Nick)
-    // dan tombol "+" untuk membuka window baru yang bisa di-attach ke
-    // process lain. Tiap window = 1 karakter dengan fitur, freeze,
-    // hotkey, dan Address Manager sendiri, tetapi tetap dalam 1 aplikasi.
+    // Header menampilkan nickname karakter (dibaca dari Tab 1: Nick).
     // =========================================================
 
     private static readonly List<MainForm> OpenWindows = new();
 
     private Label characterLabel = null!;
-    private Button addCharacterButton = null!;
     private System.Windows.Forms.Timer characterTimer = null!;
 
     private void BuildCharacterBar(Panel topPanel)
@@ -35,26 +31,6 @@ public sealed partial class MainForm
         };
 
         topPanel.Controls.Add(characterLabel);
-
-        addCharacterButton = new Button
-        {
-            Text = "+",
-            Location = new Point(264, 124),
-            Size = new Size(30, 24),
-            FlatStyle = FlatStyle.Flat,
-            BackColor = BackColorInput,
-            ForeColor = ForeColorMain,
-            Cursor = Cursors.Hand
-        };
-
-        addCharacterButton.FlatAppearance.BorderSize = 0;
-        addCharacterButton.Click += (_, _) => OpenNewCharacterWindow();
-
-        topPanel.Controls.Add(addCharacterButton);
-
-        new ToolTip().SetToolTip(
-            addCharacterButton,
-            "Tambah karakter: buka window baru untuk attach process lain");
 
         OpenWindows.Add(this);
 
@@ -75,19 +51,6 @@ public sealed partial class MainForm
             if (OpenWindows.Count == 0)
                 Application.ExitThread();
         };
-    }
-
-    private void OpenNewCharacterWindow()
-    {
-        var window = new MainForm
-        {
-            StartPosition = FormStartPosition.Manual,
-            Location = new Point(Left + 32, Top + 32),
-            Size = Size
-        };
-
-        window.Show();
-        window.Activate();
     }
 
     private bool IsProcessUsedByOtherWindow(int processId)
