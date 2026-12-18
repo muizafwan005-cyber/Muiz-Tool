@@ -7,6 +7,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows.Forms;
+using RFTool.Config;
 using RFTool.Core;
 using RFTool.Features;
 
@@ -271,6 +272,39 @@ public sealed partial class MainForm
             && offset >= 0;
     }
 
+    private const string BasePointerModuleName = "RF_Online.bin";
+
+    // Dipanggil saat aplikasi dibuka: tampilkan Base Pointer terakhir yang tersimpan.
+    private void LoadSavedBasePointer()
+    {
+        MainBasePointerSettings? saved = MainBasePointerStore.Load();
+
+        if (saved == null ||
+            !TryParseBasePointerOffset(saved.Offset, out long offset))
+        {
+            return;
+        }
+
+        basePointerTextBox.Text = $"{BasePointerModuleName}+{offset:X}";
+    }
+
+    // Dipanggil saat attach: pakai Base Pointer yang tampil di kotak (hasil simpanan terakhir).
+    private void ApplySavedBasePointerOnAttach()
+    {
+        if (features == null)
+            return;
+
+        if (!TryParseBasePointerOffset(
+            basePointerTextBox.Text,
+            out long offset))
+        {
+            return;
+        }
+
+        // validate:false -> offset tetap dipakai walau karakter belum masuk game.
+        features.SetPlayerPointerOffset(offset, validate: false);
+    }
+
     private void ApplyBasePointer()
     {
         if (!basePointerUnlocked)
@@ -279,12 +313,6 @@ public sealed partial class MainForm
             return;
         }
 
-        if (features == null || memory == null || !IsAttached())
-        {
-            statusLabel.Text = "Status: Attach process terlebih dahulu.";
-            return;
-        }
-    
         if (!TryParseBasePointerOffset(
             basePointerTextBox.Text,
             out long newOffset))
@@ -292,25 +320,32 @@ public sealed partial class MainForm
             statusLabel.Text = "Status: Format Base Pointer tidak valid.";
             return;
         }
-    
+
         try
         {
-            features.SetPlayerPointerOffset(newOffset);
-    
-            UpdateAllAddresses();
-    
+            // Jika sedang attach, validasi dulu sebelum disimpan.
+            if (features != null && memory != null && IsAttached())
+            {
+                features.SetPlayerPointerOffset(newOffset);
+                UpdateAllAddresses();
+            }
+
+            // Simpan permanen -> tetap ada setelah aplikasi ditutup.
+            MainBasePointerStore.Save(BasePointerModuleName, newOffset);
+
+            basePointerTextBox.Text = $"{BasePointerModuleName}+{newOffset:X}";
+
             statusLabel.Text =
-                $"Status: Base Pointer diterapkan → +{newOffset:X}";
+                $"Status: Base Pointer disimpan → +{newOffset:X}";
 
             // Kunci lagi setelah berhasil diterapkan.
             SetBasePointerLocked(true);
-    
         }
         catch (Exception ex)
         {
             statusLabel.Text =
                 "Status: Gagal menerapkan Base Pointer.";
-    
+
             MessageBox.Show(
                 this,
                 ex.Message,
