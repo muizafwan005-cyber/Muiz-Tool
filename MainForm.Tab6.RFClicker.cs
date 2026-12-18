@@ -143,7 +143,7 @@ public sealed partial class MainForm
                 Location = new Point(145, rowY),
                 Size = new Size(90, 27),
                 Minimum = 1,
-                Maximum = 60000,
+                Maximum = 86400000, // 24 jam
                 Increment = 1,
                 Value = 100,
                 BackColor = BackColorInput,
