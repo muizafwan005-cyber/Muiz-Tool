@@ -219,12 +219,12 @@ public sealed class MemoryAccess : IDisposable
     // =========================================================
     // CE POINTER:
     //
-    // RF_Online.bin+C28B40
+    // RF_Online.bin+CA5BC0
     // + offset
     //
     // Equivalent:
     //
-    // [[ModuleBase + C28B40] + offset]
+    // [[ModuleBase + CA5BC0] + offset]
     // =========================================================
 
     public IntPtr ResolvePointer32(
