@@ -23,6 +23,12 @@ public sealed class RFClickerEngine : IDisposable
     [DllImport("user32.dll")]
     private static extern bool IsWindow(IntPtr hWnd);
 
+    [DllImport("user32.dll")]
+    private static extern uint MapVirtualKey(uint uCode, uint uMapType);
+
+    private const uint WM_ACTIVATE = 0x0006;
+    private const uint WM_SETFOCUS = 0x0007;
+
     private CancellationTokenSource? cancellation;
     private Task[] workers = Array.Empty<Task>();
 
@@ -68,6 +74,10 @@ public sealed class RFClickerEngine : IDisposable
 
             ParseHotkey(binding.Hotkey);
         }
+
+        // Beri tahu game bahwa jendelanya aktif dan punya fokus.
+        PostMessage(targetWindow, WM_ACTIVATE, (IntPtr)1, IntPtr.Zero);
+        PostMessage(targetWindow, WM_SETFOCUS, IntPtr.Zero, IntPtr.Zero);
 
         cancellation = new CancellationTokenSource();
 
@@ -132,9 +142,12 @@ public sealed class RFClickerEngine : IDisposable
             ? WM_KEYDOWN
             : WM_KEYUP;
 
+        // lParam keyboard yang benar: repeat count + scan code.
+        uint scanCode = MapVirtualKey((uint)key, 0);
+
         long lParam = down
-            ? 1
-            : unchecked((long)0xC0000001);
+            ? (1L | ((long)scanCode << 16))
+            : unchecked((long)(0xC0000001u | (scanCode << 16)));
 
         if (!PostMessage(
             targetWindow,
