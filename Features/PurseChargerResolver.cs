@@ -8,7 +8,6 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using RFTool.Core;
-using RFTool.PrivateAdvance.Config;
 
 namespace RFTool.Features;
 
@@ -321,7 +320,7 @@ internal sealed class PurseChargerResolver
     {
         var parts = new List<string>();
 
-        // Tab 1: [RF_Online.bin+C28B40] + offset
+        // Tab 1: [RF_Online.bin+CA5BC0] + offset
         try
         {
             long moduleBase = memory.ModuleBase.ToInt64();
@@ -342,32 +341,6 @@ internal sealed class PurseChargerResolver
         catch
         {
             parts.Add("Tab 1: player pointer tidak terbaca");
-        }
-
-        // Tab 7: base pointer Private Advance
-        try
-        {
-            BasePointerSettings settings = BasePointerStore.Load();
-
-            if (settings.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase) &&
-                long.TryParse(settings.Offset, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long offset))
-            {
-                long baseObject = memory.ReadPointer32(
-                    new IntPtr(memory.ModuleBase.ToInt64() + offset)).ToInt64();
-
-                if (baseObject != 0)
-                {
-                    long delta = target - baseObject;
-
-                    parts.Add(
-                        Math.Abs(delta) <= MaxPlayerDelta
-                            ? $"Tab 7: di dalam objek base [{ModuleName}+{settings.Offset}] (objek{Signed(delta)})"
-                            : $"Tab 7: bukan bagian objek base [{ModuleName}+{settings.Offset}]");
-                }
-            }
-        }
-        catch
-        {
         }
 
         return string.Join(" | ", parts);
