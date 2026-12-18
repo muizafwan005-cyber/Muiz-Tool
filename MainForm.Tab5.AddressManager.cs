@@ -206,7 +206,7 @@ public sealed partial class MainForm
             ForeColor = ForeColorDim,
             Text = "Centang Freeze untuk mempertahankan Value. " +
                    "Address boleh hex, module+offset, atau pointer seperti " +
-                   "[RF_Online.bin+C28B40]+10."
+                   "[RF_Online.bin+CA5BC0]+10."
         };
 
         layout.Controls.Add(addressInfoLabel, 0, 2);
