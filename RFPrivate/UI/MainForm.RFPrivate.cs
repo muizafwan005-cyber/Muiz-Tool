@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Globalization;
 using System.Text;
 using System.Windows.Forms;
 using RFTool.Core;
@@ -8,9 +9,9 @@ namespace RFTool;
 
 public sealed partial class MainForm
 {
-    // RF Private menggunakan process + MemoryAccess yang sama dengan tombol ATTACH utama.
-    // Tidak ada auto-attach Kentuyuk dan tidak ada perubahan pada tab RF Origin.
-    private const long RFPrivateCharacterBaseOffset = 0x01F3B5F8;
+    // Base karakter RF Private. Root monster/target/state tetap terpisah.
+    private const long RFPrivateDefaultCharacterBaseOffset = 0x01F3B5F8;
+    private long rfPrivateCharacterBaseOffset = RFPrivateDefaultCharacterBaseOffset;
     private const int RFPrivateNicknameOffset = 0x10;
     private const int RFPrivateXOffset = 0x50;
     private const int RFPrivateYOffset = 0x54;
@@ -22,43 +23,55 @@ public sealed partial class MainForm
     private Label rfPrivateNickname = null!;
     private Label rfPrivateCoordinates = null!;
     private Label rfPrivateInfo = null!;
+    private Label rfPrivateAttackProcess = null!;
+    private TextBox rfPrivateBasePointerTextBox = null!;
 
     private void BuildRFPrivateWorkspace(Panel parent)
     {
         var header = new Label
         {
-            Text = "RF PRIVATE",
-            Font = new Font("Segoe UI", 16F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(120, 175, 255),
-            AutoSize = true,
-            Location = new Point(18, 18)
+            Text = "RF PRIVATE", Font = new Font("Segoe UI", 16F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(120, 175, 255), AutoSize = true, Location = new Point(18, 18)
         };
         parent.Controls.Add(header);
 
-        rfPrivateAttachStatus = AddPrivateLabel(parent, "Status: menunggu attach dari Muiz Tool", 58, 300, 22, true);
-        rfPrivateBaseStatus = AddPrivateLabel(parent, "Character base: RF_Online.bin+01F3B5F8", 88, 400, 22, false);
-        AddPrivateLabel(parent, "Nickname", 132, 120, 20, false);
-        rfPrivateNickname = AddPrivateLabel(parent, "-", 154, 500, 28, true);
-        AddPrivateLabel(parent, "Koordinat karakter (X / Y / Z)", 202, 300, 20, false);
-        rfPrivateCoordinates = AddPrivateLabel(parent, "- / - / -", 226, 500, 28, true);
+        AddPrivateLabel(parent, "ATTACK PROCESS", 58, 150, 20, false);
+        rfPrivateAttackProcess = AddPrivateLabel(parent, "Belum attach — gunakan process selector utama Muiz Tool", 80, 620, 24, true);
+        rfPrivateAttachStatus = AddPrivateLabel(parent, "Status: menunggu attach dari Muiz Tool", 112, 620, 22, true);
 
-        rfPrivateInfo = AddPrivateLabel(
-            parent,
-            "Mode pembacaan awal: read-only. Fitur scan/target/patch Kentuyuk belum diaktifkan sampai alamat dan perilakunya tervalidasi.",
-            278,
-            760,
-            58,
-            false);
+        AddPrivateLabel(parent, "BASE POINTER KARAKTER", 151, 240, 20, false);
+        rfPrivateBasePointerTextBox = new TextBox
+        {
+            Text = FormatRFPrivateBasePointer(rfPrivateCharacterBaseOffset),
+            Location = new Point(18, 176), Size = new Size(230, 27),
+            BackColor = Color.FromArgb(42, 42, 47), ForeColor = Color.Gainsboro,
+            BorderStyle = BorderStyle.FixedSingle
+        };
+        parent.Controls.Add(rfPrivateBasePointerTextBox);
+        var applyBase = new Button
+        {
+            Text = "APPLY", Location = new Point(258, 174), Size = new Size(78, 30),
+            FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(35, 85, 135), ForeColor = Color.White
+        };
+        applyBase.FlatAppearance.BorderSize = 0;
+        applyBase.Click += (_, _) => ApplyRFPrivateBasePointer();
+        parent.Controls.Add(applyBase);
+        rfPrivateBaseStatus = AddPrivateLabel(parent, "Aktif: " + FormatRFPrivateBasePointer(rfPrivateCharacterBaseOffset), 210, 620, 22, false);
+
+        AddPrivateLabel(parent, "NICKNAME", 250, 150, 20, false);
+        rfPrivateNickname = AddPrivateLabel(parent, "-", 273, 620, 25, true);
+        AddPrivateLabel(parent, "KOORDINAT KARAKTER (X / Y / Z)", 312, 300, 20, false);
+        rfPrivateCoordinates = AddPrivateLabel(parent, "- / - / -", 335, 620, 25, true);
+
+        rfPrivateInfo = AddPrivateLabel(parent,
+            "Fitur Kentuyuk V2 akan ditempatkan di modul RFPrivate terpisah. Base karakter dapat diubah tanpa mengubah root monster/target/state.",
+            390, 760, 58, false);
         rfPrivateInfo.ForeColor = ForeColorDim;
 
         var refresh = new Button
         {
-            Text = "REFRESH DATA",
-            Location = new Point(18, 355),
-            Size = new Size(140, 34),
-            FlatStyle = FlatStyle.Flat,
-            BackColor = Color.FromArgb(35, 65, 105),
-            ForeColor = Color.White
+            Text = "REFRESH DATA", Location = new Point(18, 465), Size = new Size(140, 34),
+            FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(35, 65, 105), ForeColor = Color.White
         };
         refresh.FlatAppearance.BorderSize = 0;
         refresh.Click += (_, _) => RefreshRFPrivateSnapshot();
@@ -69,10 +82,7 @@ public sealed partial class MainForm
     {
         var label = new Label
         {
-            Text = text,
-            AutoSize = false,
-            Location = new Point(18, y),
-            Size = new Size(width, height),
+            Text = text, AutoSize = false, Location = new Point(18, y), Size = new Size(width, height),
             ForeColor = prominent ? Color.Gainsboro : Color.FromArgb(170, 170, 175),
             Font = new Font("Segoe UI", prominent ? 10F : 9F, prominent ? FontStyle.Bold : FontStyle.Regular)
         };
@@ -80,49 +90,25 @@ public sealed partial class MainForm
         return label;
     }
 
-    private void ShowRFOriginWorkspace()
-    {
-        if (tabs == null || rfPrivatePanel == null) return;
-        StopRFPrivateMonitor();
-        tabs.Visible = true;
-        rfPrivatePanel.Visible = false;
-        tabs.BringToFront();
-        if (rfOriginModeButton != null)
-            rfOriginModeButton.BackColor = Color.FromArgb(125, 75, 25);
-        if (rfPrivateModeButton != null)
-            rfPrivateModeButton.BackColor = Color.FromArgb(35, 65, 105);
-    }
+    private static string FormatRFPrivateBasePointer(long offset) => $"RF_Online.bin+{offset:X}";
 
-    private void ShowRFPrivateWorkspace()
+    private void ApplyRFPrivateBasePointer()
     {
-        if (tabs == null || rfPrivatePanel == null) return;
-        tabs.Visible = false;
-        rfPrivatePanel.Visible = true;
-        if (rfOriginModeButton != null)
-            rfOriginModeButton.BackColor = Color.FromArgb(105, 65, 25);
-        if (rfPrivateModeButton != null)
-            rfPrivateModeButton.BackColor = Color.FromArgb(45, 95, 155);
-        RefreshRFPrivateSnapshot();
-        if (IsAttached()) StartRFPrivateMonitor();
-    }
-
-    private void StartRFPrivateMonitor()
-    {
-        if (rfPrivateTimer == null)
+        string raw = rfPrivateBasePointerTextBox.Text.Trim();
+        const string prefix = "RF_Online.bin+";
+        if (raw.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            raw = raw.Substring(prefix.Length);
+        raw = raw.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? raw[2..] : raw;
+        if (!long.TryParse(raw, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long parsed) || parsed <= 0)
         {
-            rfPrivateTimer = new System.Windows.Forms.Timer { Interval = 1000 };
-            rfPrivateTimer.Tick += (_, _) =>
-            {
-                if (rfPrivatePanel.Visible) RefreshRFPrivateSnapshot();
-            };
+            MessageBox.Show(this, "Format Base Pointer tidak valid. Contoh: RF_Online.bin+01F3B5F8",
+                "RF Private", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
         }
-        if (rfPrivatePanel != null && rfPrivatePanel.Visible && IsAttached())
-            rfPrivateTimer.Start();
-    }
-
-    private void StopRFPrivateMonitor()
-    {
-        rfPrivateTimer?.Stop();
+        rfPrivateCharacterBaseOffset = parsed;
+        rfPrivateBasePointerTextBox.Text = FormatRFPrivateBasePointer(parsed);
+        rfPrivateBaseStatus.Text = "Aktif: " + FormatRFPrivateBasePointer(parsed);
+        RefreshRFPrivateSnapshot();
     }
 
     private void RefreshRFPrivateSnapshot()
@@ -130,18 +116,17 @@ public sealed partial class MainForm
         if (rfPrivateAttachStatus == null) return;
         if (!IsAttached() || memory == null)
         {
-            rfPrivateAttachStatus.Text = "Status: belum attach — gunakan tombol ATTACH Muiz Tool.";
+            rfPrivateAttackProcess.Text = "Belum attach — gunakan process selector utama Muiz Tool";
+            rfPrivateAttachStatus.Text = "Status: belum attach";
             rfPrivateNickname.Text = "-";
             rfPrivateCoordinates.Text = "- / - / -";
+            rfPrivateBaseStatus.Text = "Aktif: " + FormatRFPrivateBasePointer(rfPrivateCharacterBaseOffset);
             return;
         }
 
         try
         {
-            // Model pointer chain mengikuti helper Kentuyuk: baca pointer pada module+base,
-            // lalu baca field dengan offset relatif terhadap object karakter.
-            IntPtr pointerAddress = memory.ModuleAddress(RFPrivateCharacterBaseOffset);
-            IntPtr character = memory.ReadPointer32(pointerAddress);
+            IntPtr character = memory.ReadPointer32(memory.ModuleAddress(rfPrivateCharacterBaseOffset));
             if (character == IntPtr.Zero || character.ToInt64() < 0x10000)
                 throw new InvalidOperationException("Pointer karakter NULL/tidak valid.");
 
@@ -150,23 +135,25 @@ public sealed partial class MainForm
             float x = memory.ReadFloat(IntPtr.Add(character, RFPrivateXOffset));
             float y = memory.ReadFloat(IntPtr.Add(character, RFPrivateYOffset));
             float z = memory.ReadFloat(IntPtr.Add(character, RFPrivateZOffset));
-
             if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z) ||
                 Math.Abs(x) > 1000000 || Math.Abs(y) > 1000000 || Math.Abs(z) > 1000000)
-                throw new InvalidOperationException("Nilai koordinat tidak masuk akal; base pointer perlu diuji di dalam game.");
+                throw new InvalidOperationException("Nilai koordinat tidak valid untuk base pointer ini.");
 
-            rfPrivateAttachStatus.Text = $"Status: attached — PID {selectedProcess?.Id}";
+            rfPrivateAttackProcess.Text = $"{selectedProcess?.ProcessName} (PID {selectedProcess?.Id})";
+            rfPrivateAttachStatus.Text = "Status: attached melalui Muiz Tool";
             rfPrivateNickname.Text = string.IsNullOrWhiteSpace(nickname) ? "(nickname kosong)" : nickname;
             rfPrivateCoordinates.Text = $"{x:0.00} / {y:0.00} / {z:0.00}";
-            rfPrivateBaseStatus.Text = $"Character base: RF_Online.bin+{RFPrivateCharacterBaseOffset:X} → 0x{character.ToInt64():X}";
+            rfPrivateBaseStatus.Text = $"Aktif: {FormatRFPrivateBasePointer(rfPrivateCharacterBaseOffset)} → 0x{character.ToInt64():X}";
+            rfPrivateInfo.Text = "Process dan memory handle memakai mekanisme attach utama Muiz Tool. Perubahan base ini hanya berlaku untuk karakter RF Private.";
         }
         catch (Exception ex)
         {
+            rfPrivateAttackProcess.Text = $"{selectedProcess?.ProcessName} (PID {selectedProcess?.Id})";
             rfPrivateAttachStatus.Text = "Status: gagal membaca data karakter";
             rfPrivateNickname.Text = "-";
             rfPrivateCoordinates.Text = "- / - / -";
-            rfPrivateBaseStatus.Text = $"Character base: RF_Online.bin+{RFPrivateCharacterBaseOffset:X}";
-            rfPrivateInfo.Text = "Pembacaan belum valid. Periksa base pointer/offset di game. Detail: " + ex.Message;
+            rfPrivateBaseStatus.Text = "Aktif: " + FormatRFPrivateBasePointer(rfPrivateCharacterBaseOffset);
+            rfPrivateInfo.Text = "Pembacaan gagal. Pastikan base pointer sesuai client. Detail: " + ex.Message;
         }
     }
 }
