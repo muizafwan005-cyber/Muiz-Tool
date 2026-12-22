@@ -48,6 +48,7 @@ public sealed partial class MainForm : Form
     private Button basePointerApplyButton = null!;
     private Button basePointerLockButton = null!;
     private TabControl tabs = null!;
+    private Panel originTopPanel = null!;
 
     // =========================================================
     // 2. TEMA WARNA
@@ -132,6 +133,8 @@ public sealed partial class MainForm : Form
         LoadHotkeys();
     
         LoadProcesses();
+
+        ShowModeSelector();
     
         FormClosing +=
             MainForm_FormClosing;
@@ -279,6 +282,19 @@ public sealed partial class MainForm : Form
 
         topPanel.Controls.Add(
             attachButton);
+
+        var modeButton = new Button
+        {
+            Text = "MODE",
+            Location = new Point(330, 28),
+            Size = new Size(55, 27),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = BackColorInput,
+            ForeColor = ForeColorMain
+        };
+        modeButton.FlatAppearance.BorderSize = 0;
+        modeButton.Click += (_, _) => ShowModeSelector();
+        topPanel.Controls.Add(modeButton);
         
         statusLabel = new Label
         {
@@ -501,6 +517,8 @@ public sealed partial class MainForm : Form
         tabs.TabPages.Add(tab7);
         BuildTab7(tab7);
         
+                originTopPanel = topPanel;
+
                 Controls.Add(
                     tabs);
         
