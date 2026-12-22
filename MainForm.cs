@@ -48,7 +48,9 @@ public sealed partial class MainForm : Form
     private Button basePointerApplyButton = null!;
     private Button basePointerLockButton = null!;
     private TabControl tabs = null!;
-    private Panel originTopPanel = null!;
+    private Panel rfPrivatePanel = null!;
+    private Button rfOriginModeButton = null!;
+    private Button rfPrivateModeButton = null!;
 
     // =========================================================
     // 2. TEMA WARNA
@@ -133,8 +135,6 @@ public sealed partial class MainForm : Form
         LoadHotkeys();
     
         LoadProcesses();
-
-        ShowModeSelector();
     
         FormClosing +=
             MainForm_FormClosing;
@@ -282,19 +282,6 @@ public sealed partial class MainForm : Form
 
         topPanel.Controls.Add(
             attachButton);
-
-        var modeButton = new Button
-        {
-            Text = "MODE",
-            Location = new Point(330, 28),
-            Size = new Size(55, 27),
-            FlatStyle = FlatStyle.Flat,
-            BackColor = BackColorInput,
-            ForeColor = ForeColorMain
-        };
-        modeButton.FlatAppearance.BorderSize = 0;
-        modeButton.Click += (_, _) => ShowModeSelector();
-        topPanel.Controls.Add(modeButton);
         
         statusLabel = new Label
         {
@@ -366,7 +353,43 @@ public sealed partial class MainForm : Form
 
 
         // =====================================================
-        // TABS
+        // WORKSPACE MODE BAR (RF ORIGIN / RF PRIVATE)
+        // =====================================================
+        var modePanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 46,
+            BackColor = BackColorMain
+        };
+
+        rfOriginModeButton = new Button
+        {
+            Text = "●  RF ORIGIN",
+            Location = new Point(10, 7),
+            Size = new Size(150, 32),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.FromArgb(105, 65, 25),
+            ForeColor = Color.White
+        };
+        rfOriginModeButton.FlatAppearance.BorderSize = 0;
+        rfOriginModeButton.Click += (_, _) => ShowRFOriginWorkspace();
+        modePanel.Controls.Add(rfOriginModeButton);
+
+        rfPrivateModeButton = new Button
+        {
+            Text = "●  RF PRIVATE",
+            Location = new Point(168, 7),
+            Size = new Size(150, 32),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.FromArgb(35, 65, 105),
+            ForeColor = Color.White
+        };
+        rfPrivateModeButton.FlatAppearance.BorderSize = 0;
+        rfPrivateModeButton.Click += (_, _) => ShowRFPrivateWorkspace();
+        modePanel.Controls.Add(rfPrivateModeButton);
+
+        // =====================================================
+        // TABS RF ORIGIN (TAB 1-7 TETAP DIBANGUN SEPERTI SEMULA)
         // =====================================================
 
         tabs = new TabControl
@@ -517,16 +540,23 @@ public sealed partial class MainForm : Form
         tabs.TabPages.Add(tab7);
         BuildTab7(tab7);
         
-                originTopPanel = topPanel;
+        rfPrivatePanel = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = BackColorMain,
+            Visible = false
+        };
+        BuildRFPrivateWorkspace(rfPrivatePanel);
 
-                Controls.Add(
-                    tabs);
-        
-                Controls.Add(
-                    topPanel);
-        
-                ResumeLayout(
-                    false);
+        Controls.Add(tabs);
+        Controls.Add(rfPrivatePanel);
+        Controls.Add(topPanel);
+        Controls.Add(modePanel);
+        modePanel.BringToFront();
+        topPanel.BringToFront();
+        modePanel.BringToFront();
+
+        ResumeLayout(false);
             }
             
 
@@ -706,6 +736,7 @@ public sealed partial class MainForm : Form
                 "ATTACHED";
 
             UpdateRFClickerButtons();
+            StartRFPrivateMonitor();
         }
         catch (Exception ex)
         {
@@ -722,7 +753,9 @@ public sealed partial class MainForm : Form
 
     private void DetachCurrent()
     {
-            // Stop RF Clicker sebelum detach process
+        StopRFPrivateMonitor();
+
+        // Stop RF Clicker sebelum detach process
         rfClickerEngine.Stop();
         
         if (rfClickerStatusLabel != null)
@@ -827,6 +860,8 @@ public sealed partial class MainForm : Form
         SaveHotkeys();
 
         DetachCurrent();
+        rfPrivateTimer?.Dispose();
+        rfPrivateTimer = null;
 
         DisposeAdvancedTab();
     }
