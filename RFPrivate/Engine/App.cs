@@ -154,7 +154,7 @@ public class App : Form
 
 	private CheckBox checkBox25;
 
-	private Timer timer_0;
+	private System.Windows.Forms.Timer timer_0;
 
 	private Panel panel4;
 
@@ -228,7 +228,7 @@ public class App : Form
 
 	private Button button4;
 
-	private Timer timer_1;
+	private System.Windows.Forms.Timer timer_1;
 
 	private CheckBox checkBox33;
 
@@ -1107,20 +1107,20 @@ public class App : Form
 		//IL_00a3: Expected Obj, but got Unknown
 		//IL_00cb: Unknown result type (might be due to invalid IL or missing references)
 		//IL_00d5: Expected Obj, but got Unknown
-		gclass6_1.Timer_0 = new Timer();
+		gclass6_1.Timer_0 = new System.Windows.Forms.Timer();
 		gclass6_1.Timer_0.Interval = 10;
 		gclass6_1.Timer_0.Tick += gclass6_1.method_4;
 		gclass6_1.Timer_0.Start();
-		gclass6_1.Timer_1 = new Timer();
+		gclass6_1.Timer_1 = new System.Windows.Forms.Timer();
 		gclass6_1.Timer_1.Interval = 100;
 		gclass6_1.Timer_1.Tick += gclass6_1.method_5;
-		gclass6_1.Timer_2 = new Timer();
+		gclass6_1.Timer_2 = new System.Windows.Forms.Timer();
 		gclass6_1.Timer_2.Interval = 100;
 		gclass6_1.Timer_2.Tick += gclass6_1.method_6;
-		gclass6_1.Timer_3 = new Timer();
+		gclass6_1.Timer_3 = new System.Windows.Forms.Timer();
 		gclass6_1.Timer_3.Interval = 500;
 		gclass6_1.Timer_3.Tick += gclass6_1.method_7;
-		gclass6_1.Timer_4 = new Timer();
+		gclass6_1.Timer_4 = new System.Windows.Forms.Timer();
 		gclass6_1.Timer_4.Interval = 100;
 		gclass6_1.Timer_4.Tick += gclass6_1.LoadBot;
 	}
@@ -2986,7 +2986,7 @@ public class App : Form
 		checkBox26 = new CheckBox();
 		checkBox25 = new CheckBox();
 		checkBox24 = new CheckBox();
-		timer_0 = new Timer(components);
+		timer_0 = new System.Windows.Forms.Timer(components);
 		panel4 = new Panel();
 		label4 = new Label();
 		panel5 = new Panel();
@@ -3008,7 +3008,7 @@ public class App : Form
 		label8 = new Label();
 		groupBox3 = new GroupBox();
 		button4 = new Button();
-		timer_1 = new Timer(components);
+		timer_1 = new System.Windows.Forms.Timer(components);
 		button5 = new Button();
 		pictureBox9 = new PictureBox();
 		pictureBox10 = new PictureBox();

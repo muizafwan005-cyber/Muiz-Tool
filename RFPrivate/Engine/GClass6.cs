@@ -33,19 +33,19 @@ public class GClass6
 	private CheckBox checkBox_0;
 
 	[CompilerGenerated]
-	private Timer timer_0;
+	private System.Windows.Forms.Timer timer_0;
 
 	[CompilerGenerated]
-	private Timer timer_1;
+	private System.Windows.Forms.Timer timer_1;
 
 	[CompilerGenerated]
-	private Timer timer_2;
+	private System.Windows.Forms.Timer timer_2;
 
 	[CompilerGenerated]
-	private Timer timer_3;
+	private System.Windows.Forms.Timer timer_3;
 
 	[CompilerGenerated]
-	private Timer timer_4;
+	private System.Windows.Forms.Timer timer_4;
 
 	[CompilerGenerated]
 	private BackgroundWorker backgroundWorker_0;
@@ -325,17 +325,17 @@ public class GClass6
 
 	public CheckBox CheckBox_0 { get; set; }
 
-	public Timer Timer_0 { get; set; }
+	public System.Windows.Forms.Timer Timer_0 { get; set; }
 
-	public Timer CommonTimer { get; set; }
+	public System.Windows.Forms.Timer CommonTimer { get; set; }
 
-	public Timer Timer_1 { get; set; }
+	public System.Windows.Forms.Timer Timer_1 { get; set; }
 
-	public Timer Timer_2 { get; set; }
+	public System.Windows.Forms.Timer Timer_2 { get; set; }
 
-	public Timer Timer_3 { get; set; }
+	public System.Windows.Forms.Timer Timer_3 { get; set; }
 
-	public Timer Timer_4 { get; set; }
+	public System.Windows.Forms.Timer Timer_4 { get; set; }
 
 	public BackgroundWorker BackgroundWorker_0 { get; set; }
 
