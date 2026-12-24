@@ -362,31 +362,7 @@ public sealed partial class MainForm : Form
             BackColor = BackColorMain
         };
 
-        rfOriginModeButton = new Button
-        {
-            Text = "●  RF ORIGIN",
-            Location = new Point(10, 7),
-            Size = new Size(150, 32),
-            FlatStyle = FlatStyle.Flat,
-            BackColor = Color.FromArgb(105, 65, 25),
-            ForeColor = Color.White
-        };
-        rfOriginModeButton.FlatAppearance.BorderSize = 0;
-        rfOriginModeButton.Click += (_, _) => ShowRFOriginWorkspace();
-        modePanel.Controls.Add(rfOriginModeButton);
-
-        rfPrivateModeButton = new Button
-        {
-            Text = "●  RF PRIVATE",
-            Location = new Point(168, 7),
-            Size = new Size(150, 32),
-            FlatStyle = FlatStyle.Flat,
-            BackColor = Color.FromArgb(35, 65, 105),
-            ForeColor = Color.White
-        };
-        rfPrivateModeButton.FlatAppearance.BorderSize = 0;
-        rfPrivateModeButton.Click += (_, _) => ShowRFPrivateWorkspace();
-        modePanel.Controls.Add(rfPrivateModeButton);
+        BuildWorkspaceModeSelector(modePanel);
 
         // =====================================================
         // TABS RF ORIGIN (TAB 1-7 TETAP DIBANGUN SEPERTI SEMULA)
@@ -719,6 +695,7 @@ public sealed partial class MainForm : Form
                     memory);
 
             ApplySavedBasePointerOnAttach();
+            OnRFPrivateAttached();
 
             SetTab2Checks(
                 false);
@@ -824,6 +801,8 @@ public sealed partial class MainForm : Form
                 "Address: -";
         }
 
+        try { OnRFPrivateDetached(); } catch { }
+
         try
         {
             memory?.Dispose();
@@ -860,6 +839,8 @@ public sealed partial class MainForm : Form
         SaveHotkeys();
 
         DetachCurrent();
+        try { rfPrivateKentuyukApp?.Close(); rfPrivateKentuyukApp?.Dispose(); } catch { }
+        rfPrivateKentuyukApp = null;
         rfPrivateTimer?.Dispose();
         rfPrivateTimer = null;
 

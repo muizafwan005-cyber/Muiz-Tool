@@ -10,6 +10,9 @@ public sealed class MemoryAccess : IDisposable
 
     public IntPtr Handle { get; private set; }
 
+    // Borrowed by RFPrivate engine; MemoryAccess remains the sole owner/disposer.
+    public IntPtr NativeHandle => Handle;
+
     public IntPtr ModuleBase { get; }
 
     private const uint PROCESS_VM_READ =

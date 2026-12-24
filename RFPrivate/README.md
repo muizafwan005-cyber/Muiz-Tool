@@ -1,25 +1,23 @@
-# RF Private
+# RFPrivate – Kentuyuk V2 integration
 
-Semua kode khusus workspace RF Private disimpan di folder ini. Jangan menaruh implementasi fitur RF Private baru di file RF Origin atau Tab 1–7.
+## Architecture
+- UI Kentuyuk (`Engine/App.cs`) is hosted inside the RFPrivate workspace.
+- Process selection and attach are owned by Muiz Tool (`MainForm.AttachSelectedProcess`).
+- Kentuyuk memory helpers receive only the borrowed handle from `MemoryAccess.NativeHandle`; they do not open their own process handle.
+- The RFPrivate character base offset defaults to `RF_Online.bin+01F3B5F8`, can be changed in the RFPrivate header, and is persisted in `%LocalAppData%\MuizTool\rf-private-base-pointer.txt`.
+- RF Origin tabs remain in the original MainForm tab construction.
 
-## Struktur
+## Isolation
+All imported Kentuyuk sources are under this folder. `MainForm.ModeSelector.cs` duplicate implementation was removed; its RFPrivate-owned replacement is under `UI/`. The legacy auth/network helper was not imported: `Engine/GClass0.cs` now provides local-only profile encoding/decoding. The shortened external link action was disabled.
 
-- `UI/` — tampilan workspace RF Private dan penghubung UI.
-- `Core/` — konteks proses, lifecycle, dan helper internal RF Private.
-- `Addresses/` — seluruh alamat/root pointer dan offset RF Private.
-- `Character/` — pembacaan data karakter.
-- `Monster/` — pemindaian daftar monster/object.
-- `Features/` — fitur mandiri seperti Auto Buff, Auto Loot, dan fitur tambahan berikutnya.
+## Important verification
+This integration has not yet been compiled on Windows in this environment (no .NET SDK is installed here). Build through the repository GitHub Actions workflow before runtime testing. The imported engine contains game-memory writes and code patches; test on a disposable game client and keep a backup.
 
-## Aturan integrasi
+## Imported UI/feature coverage
+The original Kentuyuk `App` UI and `GClass6` engine are included rather than rebuilding a reduced mock UI. The source includes the Monster Scanner/Auto Tab, target/race filters, Normal Attack Hit, Auto Attack Animus, Auto Buff, Auto Loot/Advance Loot, Auto Purse, revive/skill options, and the associated timers, profile controls, and event handlers present in the supplied source. The Kentuyuk-owned process discovery/attach path is disabled.
 
-1. RF Private memakai proses yang sudah di-attach melalui alur utama Muiz Tool.
-2. Jangan menambahkan auto-attach Kentuyuk.
-3. Jangan mengubah RF Origin atau kode Tab 1–7 saat menambahkan fitur RF Private.
-4. Setiap fitur baru dibuat sebagai file terpisah di subfolder yang sesuai.
-5. Alamat `RF_Online.bin+01F3B5F8` adalah base karakter yang diminta untuk RF Private; validitas pointer dan offset tetap harus diuji di client game yang digunakan.
-6. Root daftar objek/monster adalah alamat terpisah dan tidak boleh digeser hanya karena base karakter berubah.
+## Profile compatibility
+The original auth/crypto helper was deliberately not imported because it contained hard-coded remote account endpoints and embedded key material. A local Base64 profile codec is used instead; profiles written by the original encrypted Kentuyuk build may not be readable, but profiles saved by this integrated build use the local format.
 
-## Catatan project
-
-Project menggunakan SDK-style `.csproj` dengan default compile glob. File `.cs` di subfolder `RFPrivate` akan ikut dikompilasi otomatis selama tidak dikecualikan di project file.
+## Runtime caveat
+Memory patch behavior and each game-version address still require in-game validation. The source archive is decompiled, and this workspace has no .NET SDK/Windows runtime, so no Windows build or live process test has been claimed.
