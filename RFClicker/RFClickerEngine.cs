@@ -128,8 +128,8 @@ public sealed class RFClickerEngine : IDisposable
             SendSingleKey(targetWindow, mainKey, true);
             SendSingleKey(targetWindow, mainKey, false);
 
-            foreach (Keys modifier in modifiers.Reverse())
-                SendSingleKey(targetWindow, modifier, false);
+            for (int i = modifiers.Length - 1; i >= 0; i--)
+                SendSingleKey(targetWindow, modifiers[i], false);
         }
     }
 
