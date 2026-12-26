@@ -509,7 +509,7 @@ public sealed partial class MainForm : Form
         // =====================================================
         var tab7 = new TabPage
         {
-            Text = "PRIVATE ADVANCE",
+            Text = "PACKET EDITOR",
             BackColor = BackColorMain,
             ForeColor = ForeColorMain
         };
@@ -712,6 +712,7 @@ public sealed partial class MainForm : Form
             attachButton.Text =
                 "ATTACHED";
 
+            UpdatePacketEditorControls();
             UpdateRFClickerButtons();
             StartRFPrivateMonitor();
         }
@@ -734,6 +735,7 @@ public sealed partial class MainForm : Form
 
         // Stop RF Clicker sebelum detach process
         StopRFClicker();
+        StopPacketEditor("Not attached");
 
         advanced?.OnDetach();
 
@@ -815,6 +817,7 @@ public sealed partial class MainForm : Form
             "Status: Not attached";
 
         UpdateRFClickerButtons();
+        UpdatePacketEditorControls();
     }
 
     private void MainForm_FormClosing(

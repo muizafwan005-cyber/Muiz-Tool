@@ -32,6 +32,7 @@
   <ItemGroup>
     <Content Include="Assets\RFOrigin.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\RFPrivate.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="PacketEditor\WSPE.dat" Link="WSPE.dat" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="RFPrivate\README.md" CopyToOutputDirectory="Never" />
   </ItemGroup>
 
