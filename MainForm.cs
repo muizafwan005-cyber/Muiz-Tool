@@ -733,23 +733,8 @@ public sealed partial class MainForm : Form
         StopRFPrivateMonitor();
 
         // Stop RF Clicker sebelum detach process
-        rfClickerEngine.Stop();
-        
-        if (rfClickerStatusLabel != null)
-        {
-            rfClickerStatusLabel.Text =
-                "Status: Not attached";
-        
-            rfClickerStatusLabel.ForeColor =
-                ForeColorDim;
-        }
-        
-        if (rfClickerStartButton != null)
-            rfClickerStartButton.Enabled = false;
-        
-        if (rfClickerStopButton != null)
-            rfClickerStopButton.Enabled = false;
-            
+        StopRFClicker();
+
         advanced?.OnDetach();
 
         freezeTimer.Stop();
@@ -828,6 +813,8 @@ public sealed partial class MainForm : Form
 
         statusLabel.Text =
             "Status: Not attached";
+
+        UpdateRFClickerButtons();
     }
 
     private void MainForm_FormClosing(

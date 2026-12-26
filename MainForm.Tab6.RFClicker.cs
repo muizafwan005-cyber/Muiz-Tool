@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Runtime.InteropServices;
+using System.Linq;
 using System.Windows.Forms;
 using RFTool.RFClicker;
 
@@ -11,409 +11,478 @@ public sealed partial class MainForm
 {
     // =====================================================
     // TAB 6 - RF CLICKER
+    // Port dari RFClicker.exe (kredit asli: cypto [Critical])
     // =====================================================
 
-    private readonly List<TextBox> rfClickerHotkeyBoxes = new();
-    private readonly List<NumericUpDown> rfClickerDelayInputs = new();
+    private const int RFClickerSlots = 4;
+    private const int RFClickerMaxDelay = 86400000; // 24 jam
 
-    private Label rfClickerStatusLabel = null!;
     private readonly RFClickerEngine rfClickerEngine = new();
+    private readonly KeyboardRecorder rfClickerRecorder = new();
+    private readonly List<MacroStep> rfClickerRecorded = new();
+    private readonly TextBox[] rfClickerKeyBoxes = new TextBox[RFClickerSlots];
+    private readonly NumericUpDown[] rfClickerDelayInputs = new NumericUpDown[RFClickerSlots];
+    private readonly int[] rfClickerKeys = new int[RFClickerSlots];
 
+    private CheckBox rfClickerRecordedOnly = null!;
+    private GroupBox rfClickerKeyGroup = null!;
+    private DataGridView rfClickerGrid = null!;
+    private TextBox rfClickerReplaceBox = null!;
+    private Button rfClickerRecordButton = null!;
+    private Button rfClickerClearButton = null!;
     private Button rfClickerStartButton = null!;
     private Button rfClickerStopButton = null!;
+    private Label rfClickerStatusLabel = null!;
+
+    private bool rfClickerRecording;
+    private bool rfClickerPlayingRecorded;
+    private long rfClickerLastKeyTime;
 
     private void BuildTab6(TabPage tab)
     {
         var root = new Panel
         {
             Dock = DockStyle.Fill,
-            BackColor = BackColorMain,
-            Padding = new Padding(8)
-        };
-
-        tab.Controls.Add(root);
-
-        // HEADER
-        var header = new Label
-        {
-            Text = "RF CLICKER",
-            Location = new Point(8, 8),
-            Size = new Size(280, 25),
-            ForeColor = ForeColorMain,
-            Font = new Font(
-                "Segoe UI",
-                11F,
-                FontStyle.Bold)
-        };
-
-        root.Controls.Add(header);
-
-        var description = new Label
-        {
-            Text = "Keyboard automation settings",
-            Location = new Point(8, 33),
-            Size = new Size(280, 20),
-            ForeColor = ForeColorDim
-        };
-
-        root.Controls.Add(description);
-
-        // GROUP BOX
-        var group = new GroupBox
-        {
-            Text = "Key (Non Movement)",
-            Location = new Point(5, 65),
-            Size = new Size(290, 255),
-            ForeColor = ForeColorDim,
+            AutoScroll = true,
             BackColor = BackColorMain
         };
+        tab.Controls.Add(root);
 
-        root.Controls.Add(group);
+        // EMPAT TOMBOL STANDAR
+        rfClickerKeyGroup = NewRFClickerGroup("Key (Non Movement)", 8, 8, 290, 185);
+        root.Controls.Add(rfClickerKeyGroup);
 
-        // FOUR HOTKEY ROWS
-        for (int i = 0; i < 4; i++)
+        rfClickerKeyGroup.Controls.Add(new Label
         {
-            int rowY = 28 + (i * 48);
+            Text = "Delay (ms)",
+            Location = new Point(145, 20),
+            AutoSize = true
+        });
 
-            var hotkeyBox = new TextBox
+        for (int i = 0; i < RFClickerSlots; i++)
+        {
+            int slot = i;
+            int y = 42 + slot * 34;
+
+            var keyBox = NewRFClickerKeyBox(key =>
             {
-                Location = new Point(10, rowY),
-                Size = new Size(75, 27),
-                ReadOnly = true,
-                ShortcutsEnabled = false,
-                TextAlign = HorizontalAlignment.Center,
-                BackColor = BackColorInput,
-                ForeColor = ForeColorMain,
-                Cursor = Cursors.Hand,
-                TabStop = true
+                rfClickerKeys[slot] = key;
+                rfClickerKeyBoxes[slot].Text = RFClickerKeyName(key);
+            });
+            keyBox.Location = new Point(10, y);
+            rfClickerKeyBoxes[slot] = keyBox;
+            rfClickerKeyGroup.Controls.Add(keyBox);
+
+            var clear = NewRFClickerButton("Clear", 90, y - 1, 48);
+            clear.Click += (_, _) =>
+            {
+                rfClickerKeys[slot] = 0;
+                keyBox.Clear();
             };
+            rfClickerKeyGroup.Controls.Add(clear);
 
-            // Tab, panah, dll. biasanya dipakai Windows untuk pindah fokus,
-            // jadi tidak sampai ke KeyDown. Tandai sebagai input biasa.
-            hotkeyBox.PreviewKeyDown += (_, e) =>
+            var delay = new NumericUpDown
             {
-                e.IsInputKey = true;
-            };
-
-            hotkeyBox.KeyDown += (_, e) =>
-            {
-                string keyName = GetRFClickerKeyName(e);
-
-                if (!string.IsNullOrEmpty(keyName))
-                    hotkeyBox.Text = keyName;
-
-                e.SuppressKeyPress = true;
-                e.Handled = true;
-            };
-
-            hotkeyBox.Enter += (_, _) =>
-            {
-                hotkeyBox.BackColor =
-                    Color.FromArgb(55, 65, 75);
-            };
-
-            hotkeyBox.Leave += (_, _) =>
-            {
-                hotkeyBox.BackColor = BackColorInput;
-            };
-
-            group.Controls.Add(hotkeyBox);
-            rfClickerHotkeyBoxes.Add(hotkeyBox);
-
-            var clearButton = new Button
-            {
-                Text = "Clear",
-                Location = new Point(90, rowY),
-                Size = new Size(48, 27),
-                FlatStyle = FlatStyle.Flat,
+                Location = new Point(145, y),
+                Width = 135,
+                Minimum = 0,
+                Maximum = RFClickerMaxDelay,
                 BackColor = BackColorInput,
                 ForeColor = ForeColorMain
             };
-
-            clearButton.FlatAppearance.BorderSize = 0;
-
-            clearButton.Click += (_, _) =>
-            {
-                hotkeyBox.Clear();
-            };
-
-            group.Controls.Add(clearButton);
-
-            var delayInput = new NumericUpDown
-            {
-                Location = new Point(145, rowY),
-                Size = new Size(90, 27),
-                Minimum = 1,
-                Maximum = 86400000, // 24 jam
-                Increment = 1,
-                Value = 100,
-                BackColor = BackColorInput,
-                ForeColor = ForeColorMain,
-                TextAlign = HorizontalAlignment.Center
-            };
-
-            group.Controls.Add(delayInput);
-            rfClickerDelayInputs.Add(delayInput);
-
-            var msLabel = new Label
-            {
-                Text = "ms",
-                Location = new Point(242, rowY + 4),
-                Size = new Size(30, 20),
-                ForeColor = ForeColorDim
-            };
-
-            group.Controls.Add(msLabel);
+            rfClickerDelayInputs[slot] = delay;
+            rfClickerKeyGroup.Controls.Add(delay);
         }
 
-        // STOP BUTTON
-        rfClickerStopButton = new Button
-        {
-            Text = "STOP",
-            Location = new Point(8, 335),
-            Size = new Size(135, 35),
-            FlatStyle = FlatStyle.Flat,
-            BackColor = BackColorInput,
-            ForeColor = ForeColorMain,
-            Enabled = false
-        };
-
-        rfClickerStopButton.FlatAppearance.BorderSize = 0;
+        // START / STOP
+        rfClickerStopButton = NewRFClickerButton("STOP", 8, 203, 140);
+        rfClickerStopButton.Height = 35;
+        rfClickerStopButton.Click += (_, _) => StopRFClicker();
         root.Controls.Add(rfClickerStopButton);
 
-        rfClickerStopButton.Click += (_, _) =>
-        {
-            StopRFClicker();
-        };
-
-        // START BUTTON
-        rfClickerStartButton = new Button
-        {
-            Text = "START",
-            Location = new Point(151, 335),
-            Size = new Size(135, 35),
-            FlatStyle = FlatStyle.Flat,
-            BackColor = BackColorInput,
-            ForeColor = ForeColorMain,
-            Enabled = false
-        };
-
-        rfClickerStartButton.FlatAppearance.BorderSize = 0;
+        rfClickerStartButton = NewRFClickerButton("START", 158, 203, 140);
+        rfClickerStartButton.Height = 35;
+        rfClickerStartButton.Click += (_, _) => StartRFClicker();
         root.Controls.Add(rfClickerStartButton);
 
-        rfClickerStartButton.Click += (_, _) =>
-        {
-            StartRFClicker();
-        };
-
-        // STATUS
         rfClickerStatusLabel = new Label
         {
-            Text = "Status: UI Ready",
-            Location = new Point(8, 385),
-            Size = new Size(280, 22),
+            Text = "Status: Ready",
+            Location = new Point(8, 246),
+            Size = new Size(290, 40),
             ForeColor = ForeColorDim
         };
-
         root.Controls.Add(rfClickerStatusLabel);
 
-        UpdateRFClickerButtons();
+        root.Controls.Add(new Label
+        {
+            Text = "RF Clicker asli: cypto [Critical]",
+            Location = new Point(8, 290),
+            AutoSize = true,
+            ForeColor = ForeColorDim
+        });
+
+        // MACRO REKAMAN
+        var macroGroup = NewRFClickerGroup("Recorded Macro", 308, 8, 290, 370);
+        root.Controls.Add(macroGroup);
+
+        rfClickerRecordButton = NewRFClickerButton("Record", 10, 22, 85);
+        rfClickerRecordButton.Click += (_, _) => ToggleRFClickerRecording();
+        macroGroup.Controls.Add(rfClickerRecordButton);
+
+        rfClickerClearButton = NewRFClickerButton("Clear", 100, 22, 60);
+        rfClickerClearButton.Click += (_, _) => ClearRFClickerMacro();
+        macroGroup.Controls.Add(rfClickerClearButton);
+
+        rfClickerRecordedOnly = new CheckBox
+        {
+            Text = "Recorded Only",
+            Location = new Point(170, 26),
+            AutoSize = true
+        };
+        macroGroup.Controls.Add(rfClickerRecordedOnly);
+
+        rfClickerGrid = new DataGridView
+        {
+            Location = new Point(10, 57),
+            Size = new Size(270, 265),
+            AllowUserToAddRows = false,
+            AllowUserToDeleteRows = false,
+            AllowUserToResizeRows = false,
+            RowHeadersVisible = false,
+            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+            BackgroundColor = BackColorInput,
+            BorderStyle = BorderStyle.None,
+            DefaultCellStyle = { BackColor = BackColorInput, ForeColor = ForeColorMain }
+        };
+        rfClickerGrid.Columns.Add("Value", "Tombol / ms");
+        rfClickerGrid.Columns.Add("Type", "Jenis");
+        rfClickerGrid.Columns[1].ReadOnly = true;
+        foreach (DataGridViewColumn column in rfClickerGrid.Columns)
+            column.SortMode = DataGridViewColumnSortMode.NotSortable;
+
+        // Hanya baris jeda yang bisa diketik langsung.
+        rfClickerGrid.CellBeginEdit += (_, e) =>
+            e.Cancel = rfClickerEngine.IsRunning || rfClickerRecording ||
+                       !rfClickerRecorded[e.RowIndex].IsDelay;
+
+        rfClickerGrid.CellEndEdit += (_, e) =>
+        {
+            MacroStep step = rfClickerRecorded[e.RowIndex];
+            var cell = rfClickerGrid[e.ColumnIndex, e.RowIndex];
+
+            if (int.TryParse(Convert.ToString(cell.Value), out int ms) &&
+                ms >= 0 && ms <= RFClickerMaxDelay)
+                step.Value = ms;
+
+            cell.Value = step.Value.ToString();
+        };
+
+        rfClickerGrid.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode != Keys.Delete || rfClickerEngine.IsRunning || rfClickerRecording)
+                return;
+
+            foreach (int index in rfClickerGrid.SelectedRows
+                         .Cast<DataGridViewRow>()
+                         .Select(row => row.Index)
+                         .OrderByDescending(index => index)
+                         .ToList())
+            {
+                rfClickerRecorded.RemoveAt(index);
+                rfClickerGrid.Rows.RemoveAt(index);
+            }
+
+            e.Handled = true;
+            UpdateRFClickerControls();
+        };
+        macroGroup.Controls.Add(rfClickerGrid);
+
+        macroGroup.Controls.Add(new Label
+        {
+            Text = "Ganti tombol baris terpilih:",
+            Location = new Point(10, 337),
+            AutoSize = true
+        });
+
+        rfClickerReplaceBox = NewRFClickerKeyBox(key =>
+        {
+            int row = rfClickerGrid.CurrentRow?.Index ?? -1;
+
+            if (row < 0 || rfClickerRecorded[row].IsDelay)
+                return;
+
+            rfClickerRecorded[row].Value = key;
+            rfClickerGrid[0, row].Value = RFClickerKeyName(key);
+        });
+        rfClickerReplaceBox.Location = new Point(205, 334);
+        macroGroup.Controls.Add(rfClickerReplaceBox);
+
+        // EVENT (dari thread lain dikembalikan ke UI thread)
+        rfClickerRecorder.KeyPressed += OnRFClickerKeyRecorded;
+
+        rfClickerEngine.StepStarted += (sequence, step) => RunOnRFClickerUi(() =>
+        {
+            // Macro rekaman selalu sequence pertama.
+            if (!rfClickerPlayingRecorded || sequence != 0 ||
+                step >= rfClickerGrid.Rows.Count)
+                return;
+
+            rfClickerGrid.ClearSelection();
+            rfClickerGrid.Rows[step].Selected = true;
+        });
+
+        rfClickerEngine.TargetLost += () => RunOnRFClickerUi(() =>
+        {
+            StopRFClicker();
+            SetRFClickerStatus("Jendela target ditutup.", Color.OrangeRed);
+        });
+
+        UpdateRFClickerControls();
+    }
+
+    // Dipanggil MainForm setiap kali attach / detach.
+    private void UpdateRFClickerButtons()
+    {
+        UpdateRFClickerControls();
     }
 
     // =====================================================
-    // START RF CLICKER
+    // START / STOP
     // =====================================================
 
     private void StartRFClicker()
     {
+        if (rfClickerRecording)
+        {
+            SetRFClickerStatus("Stop rekaman dulu.", Color.OrangeRed);
+            return;
+        }
+
+        if (!IsAttached() || selectedProcess == null || selectedProcess.HasExited)
+        {
+            SetRFClickerStatus("Attach RF Online terlebih dahulu.", Color.OrangeRed);
+            return;
+        }
+
+        selectedProcess.Refresh();
+        IntPtr target = selectedProcess.MainWindowHandle;
+
+        var sequences = new List<IReadOnlyList<MacroStep>>();
+        rfClickerPlayingRecorded = rfClickerRecorded.Count > 0;
+
+        if (rfClickerPlayingRecorded)
+            sequences.Add(rfClickerRecorded);
+
+        if (!rfClickerRecordedOnly.Checked)
+        {
+            for (int i = 0; i < RFClickerSlots; i++)
+            {
+                int delay = (int)rfClickerDelayInputs[i].Value;
+
+                if (rfClickerKeys[i] != 0 && delay > 0)
+                {
+                    sequences.Add(new[]
+                    {
+                        MacroStep.Key(rfClickerKeys[i]),
+                        MacroStep.Delay(delay)
+                    });
+                }
+            }
+        }
+
         try
         {
-            if (!IsAttached() || selectedProcess == null)
-            {
-                throw new InvalidOperationException(
-                    "Attach RF Online terlebih dahulu.");
-            }
-
-            if (selectedProcess.HasExited)
-            {
-                throw new InvalidOperationException(
-                    "Process RF Online sudah berhenti.");
-            }
-
-            IntPtr targetWindow =
-                selectedProcess.MainWindowHandle;
-
-            if (targetWindow == IntPtr.Zero)
-            {
-                throw new InvalidOperationException(
-                    "Handle jendela RF Online tidak valid.");
-            }
-
-            var bindings =
-                new List<RFClickerEngine.ClickerBinding>();
-
-            for (int i = 0; i < rfClickerHotkeyBoxes.Count; i++)
-            {
-                string hotkey =
-                    rfClickerHotkeyBoxes[i].Text.Trim();
-
-                int delay =
-                    (int)rfClickerDelayInputs[i].Value;
-
-                if (string.IsNullOrWhiteSpace(hotkey))
-                    continue;
-
-                bindings.Add(
-                    new RFClickerEngine.ClickerBinding(
-                        hotkey,
-                        delay));
-            }
-
-            // Bawa jendela game ke depan supaya langsung menerima tombol
-            // tanpa perlu diklik manual.
-            BringRFWindowToFront(targetWindow);
-
-            rfClickerEngine.Start(
-                targetWindow,
-                bindings);
-
-            rfClickerStatusLabel.Text =
-                "Status: Running";
-
-            rfClickerStatusLabel.ForeColor =
-                Color.LightGreen;
-
-            UpdateRFClickerButtons();
+            rfClickerEngine.Start(target, sequences);
+            SetRFClickerStatus($"Running → {selectedProcess.ProcessName} ({selectedProcess.Id})", Color.LightGreen);
         }
-        catch (Exception ex)
+        catch (InvalidOperationException ex)
         {
-            rfClickerStatusLabel.Text =
-                $"Status: {ex.Message}";
-
-            rfClickerStatusLabel.ForeColor =
-                Color.OrangeRed;
-
-            UpdateRFClickerButtons();
+            SetRFClickerStatus(ex.Message, Color.OrangeRed);
         }
+
+        UpdateRFClickerControls();
     }
 
-    // =====================================================
-    // BRING GAME WINDOW TO FRONT
-    // =====================================================
-
-    [DllImport("user32.dll")]
-    private static extern bool SetForegroundWindow(IntPtr hWnd);
-
-    [DllImport("user32.dll")]
-    private static extern bool IsIconic(IntPtr hWnd);
-
-    [DllImport("user32.dll")]
-    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-
-    private static void BringRFWindowToFront(IntPtr hWnd)
-    {
-        const int SW_RESTORE = 9;
-
-        if (IsIconic(hWnd))
-            ShowWindow(hWnd, SW_RESTORE);
-
-        SetForegroundWindow(hWnd);
-
-        // Beri waktu singkat agar game benar-benar aktif.
-        System.Threading.Thread.Sleep(250);
-    }
-
-    // =====================================================
-    // STOP RF CLICKER
-    // =====================================================
-
+    // Menghentikan macro dan rekaman.
     private void StopRFClicker()
     {
         rfClickerEngine.Stop();
-
-        rfClickerStatusLabel.Text =
-            "Status: Stopped";
-
-        rfClickerStatusLabel.ForeColor =
-            ForeColorDim;
-
-        UpdateRFClickerButtons();
+        StopRFClickerRecording();
+        SetRFClickerStatus("Stopped", ForeColorDim);
+        UpdateRFClickerControls();
     }
 
     // =====================================================
-    // UPDATE START / STOP BUTTON
+    // REKAM MACRO
     // =====================================================
 
-    private void UpdateRFClickerButtons()
+    private void ToggleRFClickerRecording()
     {
-        bool canStart = false;
+        if (rfClickerRecording)
+        {
+            StopRFClickerRecording();
+            SetRFClickerStatus("Rekaman selesai.", ForeColorDim);
+        }
+        else
+        {
+            try
+            {
+                rfClickerRecorder.Start();
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                SetRFClickerStatus(ex.Message, Color.OrangeRed);
+                return;
+            }
 
-        try
-        {
-            canStart =
-                IsAttached() &&
-                selectedProcess != null &&
-                !selectedProcess.HasExited &&
-                selectedProcess.MainWindowHandle != IntPtr.Zero;
+            rfClickerRecording = true;
+            rfClickerLastKeyTime = Environment.TickCount64;
+            rfClickerRecordButton.Text = "Stop Rec";
+            SetRFClickerStatus("Merekam tombol...", Color.LightGreen);
         }
-        catch
-        {
-            canStart = false;
-        }
+
+        // Pindahkan fokus agar Space/Enter tidak menekan tombol Record lagi.
+        rfClickerGrid.Focus();
+        UpdateRFClickerControls();
+    }
+
+    private void StopRFClickerRecording()
+    {
+        if (!rfClickerRecording)
+            return;
+
+        rfClickerRecorder.Stop();
+        rfClickerRecording = false;
+        rfClickerRecordButton.Text = "Record";
+
+        // Jeda 1 detik sebelum macro diulang (sama seperti aslinya).
+        AddRFClickerStep(MacroStep.Delay(1000));
+    }
+
+    private void OnRFClickerKeyRecorded(int key)
+    {
+        long now = Environment.TickCount64;
+        AddRFClickerStep(MacroStep.Delay(
+            (int)Math.Min(now - rfClickerLastKeyTime, RFClickerMaxDelay)));
+        AddRFClickerStep(MacroStep.Key(key));
+        rfClickerLastKeyTime = now;
+    }
+
+    private void AddRFClickerStep(MacroStep step)
+    {
+        rfClickerRecorded.Add(step);
+        rfClickerGrid.Rows.Add(
+            step.IsDelay ? step.Value.ToString() : RFClickerKeyName(step.Value),
+            step.IsDelay ? "Delay" : "Keypress");
+    }
+
+    private void ClearRFClickerMacro()
+    {
+        StopRFClickerRecording();
+        rfClickerRecorded.Clear();
+        rfClickerGrid.Rows.Clear();
+        SetRFClickerStatus("Macro dihapus.", ForeColorDim);
+        UpdateRFClickerControls();
+    }
+
+    // =====================================================
+    // HELPER
+    // =====================================================
+
+    private void UpdateRFClickerControls()
+    {
+        // Dipanggil juga saat UI belum selesai dibuat.
+        if (rfClickerGrid == null)
+            return;
 
         bool running = rfClickerEngine.IsRunning;
 
         rfClickerStartButton.Enabled =
-            canStart && !running;
-
-        rfClickerStopButton.Enabled =
-            running;
+            !running && !rfClickerRecording &&
+            IsAttached() && selectedProcess is { HasExited: false };
+        rfClickerStopButton.Enabled = running;
+        rfClickerKeyGroup.Enabled = !running;
+        rfClickerRecordedOnly.Enabled = !running;
+        rfClickerRecordButton.Enabled = !running;
+        rfClickerClearButton.Enabled = !running;
+        rfClickerReplaceBox.Enabled = !running && !rfClickerRecording;
     }
 
-    // =====================================================
-    // HOTKEY DISPLAY
-    // =====================================================
-
-    private static string GetRFClickerKeyName(
-        KeyEventArgs e)
+    private void SetRFClickerStatus(string text, Color color)
     {
-        Keys key = e.KeyCode;
+        if (rfClickerStatusLabel == null)
+            return;
 
-        // Modifier tunggal
-        if (key == Keys.ControlKey)
-            return "CTRL";
+        rfClickerStatusLabel.Text = $"Status: {text}";
+        rfClickerStatusLabel.ForeColor = color;
+    }
 
-        if (key == Keys.ShiftKey)
-            return "SHIFT";
+    private void RunOnRFClickerUi(Action action)
+    {
+        if (IsHandleCreated && !IsDisposed)
+            BeginInvoke(action);
+    }
 
-        if (key == Keys.Menu)
-            return "ALT";
-
-        // Modifier + tombol utama
-        string result = "";
-
-        if (e.Control)
-            result += "CTRL + ";
-
-        if (e.Alt)
-            result += "ALT + ";
-
-        if (e.Shift)
-            result += "SHIFT + ";
-
-        result += key switch
+    private static GroupBox NewRFClickerGroup(string text, int x, int y, int width, int height) =>
+        new()
         {
-            Keys.Space => "SPACE",
-            Keys.Return => "ENTER",
-            Keys.Escape => "ESC",
-            Keys.Back => "BACKSPACE",
-            Keys.Delete => "DELETE",
-            Keys.Insert => "INSERT",
-            Keys.Prior => "PAGE UP",
-            Keys.Next => "PAGE DOWN",
-            _ => key.ToString().ToUpperInvariant()
+            Text = text,
+            Location = new Point(x, y),
+            Size = new Size(width, height),
+            ForeColor = ForeColorDim,
+            BackColor = BackColorMain
         };
 
-        return result;
+    private static Button NewRFClickerButton(string text, int x, int y, int width)
+    {
+        var button = new Button
+        {
+            Text = text,
+            Location = new Point(x, y),
+            Size = new Size(width, 27),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = BackColorInput,
+            ForeColor = ForeColorMain
+        };
+        button.FlatAppearance.BorderSize = 0;
+        return button;
     }
+
+    private static TextBox NewRFClickerKeyBox(Action<int> onKey)
+    {
+        var box = new TextBox
+        {
+            Width = 75,
+            ReadOnly = true,
+            ShortcutsEnabled = false,
+            TextAlign = HorizontalAlignment.Center,
+            BackColor = BackColorInput,
+            ForeColor = ForeColorMain,
+            Cursor = Cursors.Hand
+        };
+
+        // Tab, panah, dll. jangan dipakai untuk pindah fokus.
+        box.PreviewKeyDown += (_, e) => e.IsInputKey = true;
+        box.KeyDown += (_, e) =>
+        {
+            e.SuppressKeyPress = true;
+            box.Text = RFClickerKeyName(e.KeyValue);
+            onKey(e.KeyValue);
+        };
+        return box;
+    }
+
+    private static string RFClickerKeyName(int key) => (Keys)key switch
+    {
+        Keys.ControlKey => "CTRL",
+        Keys.ShiftKey => "SHIFT",
+        Keys.Menu => "ALT",
+        Keys.Return => "ENTER",
+        Keys.Prior => "PAGEUP",
+        Keys.Next => "PAGEDOWN",
+        >= Keys.D0 and <= Keys.D9 => ((char)key).ToString(),
+        var other => other.ToString().ToUpperInvariant()
+    };
 }
