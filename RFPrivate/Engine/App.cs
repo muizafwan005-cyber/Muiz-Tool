@@ -346,7 +346,15 @@ public class App : Form
 		InitializeComponent();
 		((Control)lblVersion).Text = $"Version : {appVersion}";
 		MemoryAPI.RegisterHotKey(((Control)this).Handle, uniqueAutoTabTargetPartyAndGuildHotKeyId, 1, ((object)(Keys)81/*cast due to constrained. prefix*/).GetHashCode());
-		MemoryAPI.RegisterHotKey(((Control)this).Handle, uniqueAutoTabMonsterHotKeyId, 0, ((object)(Keys)9/*cast due to constrained. prefix*/).GetHashCode());
+        // Tab hanya diambil sebagai hotkey global saat fitur Auto Tab dicentang,
+        // supaya Tab tetap bisa dipakai di RF Clicker dan aplikasi lain.
+        checkBox45.CheckedChanged += (_, _) =>
+        {
+            if (checkBox45.Checked)
+                MemoryAPI.RegisterHotKey(Handle, uniqueAutoTabMonsterHotKeyId, 0, (int)Keys.Tab);
+            else
+                MemoryAPI.UnregisterHotKey(Handle, uniqueAutoTabMonsterHotKeyId);
+        };
 		gclass4_0 = gclass4_1;
 		((Form)this).FormBorderStyle = (FormBorderStyle)0;
 		((Control)this).Region = Region.FromHrgn(GClass1.CreateRoundRectRgn(0, 0, ((Control)this).Width, ((Control)this).Height, 20, 20));
