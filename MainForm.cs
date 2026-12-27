@@ -703,9 +703,6 @@ public sealed partial class MainForm : Form
 
             ReadAllPlayerValues();
 
-            UpdateAllAddresses();
-
-
             statusLabel.Text =
                 $"Status: Attached → {item.Name}";
 
@@ -780,12 +777,6 @@ public sealed partial class MainForm : Form
             ResetCheckBox(
                 entry.Freeze,
                 false);
-
-            entry.Address =
-                IntPtr.Zero;
-
-            entry.AddressLabel.Text =
-                "Address: -";
         }
 
         try { OnRFPrivateDetached(); } catch { }

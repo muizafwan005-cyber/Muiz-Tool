@@ -184,6 +184,16 @@ public void SetPlayerPointerOffset(long baseOffset, bool validate = true)
     // ORIGINAL MEMORY
     // =========================================================
 
+    // Dipakai Tab 1: catatan nilai asli dibuang setelah dikembalikan,
+    // supaya detach tidak menimpa lagi dengan nilai lama.
+    public bool HasCapture(long offset) =>
+        originals.ContainsKey(Player(offset).ToInt64());
+
+
+    public void DropCapture(long offset) =>
+        originals.Remove(Player(offset).ToInt64());
+
+
     private void Capture(
         IntPtr address,
         int size)

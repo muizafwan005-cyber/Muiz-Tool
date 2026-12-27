@@ -24,7 +24,7 @@ public sealed partial class MainForm
     //   2. TIPE DATA
     //   3. BASE POINTER
     //   4. BUILD TAB 1
-    //   5. ADDRESS & BACA NILAI
+    //   5. BACA NILAI
     //   6. APPLY / TULIS NILAI
     //   7. FREEZE TIMER
     //
@@ -39,6 +39,9 @@ public sealed partial class MainForm
     private Panel tab1Scroll = null!;
     private Panel tab1Content = null!;
     private System.Windows.Forms.Timer freezeTimer = null!;
+    private System.Windows.Forms.Timer liveTimer = null!;
+    private const int LiveIntervalMs = 200;
+    private bool updatingValueText;
     private readonly List<FreezeEntry> freezeEntries = new();
 
     // =========================================================
@@ -61,43 +64,46 @@ public sealed partial class MainForm
 
         public FreezeType Type { get; }
 
-        public TextBox TextBox { get; }
-
         public CheckBox Freeze { get; }
 
-        public Label AddressLabel { get; }
+        // Hanya untuk fitur dengan isian value.
+        public TextBox? TextBox { get; init; }
 
-        public IntPtr Address { get; set; }
+        // Hanya untuk fitur tanpa isian value.
+        public byte OnValue { get; init; }
+
+        // Ditulis saat check box dimatikan. null = tidak menulis apa-apa.
+        public byte? OffValue { get; init; }
+
+        // true setelah check box berhasil diaktifkan.
+        public bool Active { get; set; }
+
+        // Value yang sedang di-freeze (fitur dengan isian value).
+        public string TargetText { get; set; } = "";
+
+        // Nilai asli karakter, dibaca sebelum freeze diaktifkan.
+        public string? OriginalText { get; set; }
+        public IntPtr OriginalAddress { get; set; }
+        public bool OwnsCapture { get; set; }
+
+        // true = user sedang mengetik, jangan ditimpa pembacaan realtime.
+        public bool Dirty { get; set; }
+
+        // Value yang akan ditulis ke game.
+        public string Value =>
+            TextBox == null ? OnValue.ToString() : TargetText;
 
 
         public FreezeEntry(
             string name,
             long offset,
             FreezeType type,
-            TextBox textBox,
-            CheckBox freeze,
-            Label addressLabel)
+            CheckBox freeze)
         {
-            Name =
-                name;
-
-            Offset =
-                offset;
-
-            Type =
-                type;
-
-            TextBox =
-                textBox;
-
-            Freeze =
-                freeze;
-
-            AddressLabel =
-                addressLabel;
-
-            Address =
-                IntPtr.Zero;
+            Name = name;
+            Offset = offset;
+            Type = type;
+            Freeze = freeze;
         }
     }
 
@@ -327,7 +333,6 @@ public sealed partial class MainForm
             if (features != null && memory != null && IsAttached())
             {
                 features.SetPlayerPointerOffset(newOffset);
-                UpdateAllAddresses();
             }
 
             // Simpan permanen -> tetap ada setelah aplikasi ditutup.
@@ -357,7 +362,7 @@ public sealed partial class MainForm
 
     // =========================================================
     // 4. BUILD TAB 1
-    // Daftar baris Nick, aspd, Speed, dll ada di BuildTab1.
+    // Daftar fitur (dengan value dan ON / OFF) ada di BuildTab1.
     // =========================================================
 
     private void BuildTab1(
@@ -404,91 +409,67 @@ public sealed partial class MainForm
         int y = 5;
 
 
-        AddFreezeRow(
-            tab1Content,
-            "Nick",
-            0x10,
-            FreezeType.String6,
-            ref y);
+        // ---------------- FITUR DENGAN ISIAN VALUE ----------------
 
-        AddFreezeRow(
-            tab1Content,
-            "aspd 255",
-            0x96,
-            FreezeType.Byte,
-            ref y);
+        AddSectionHeader(tab1Content, "DENGAN VALUE", ref y);
 
-        AddFreezeRow(
-            tab1Content,
-            "aspd 65",
-            0x97,
-            FreezeType.Byte,
-            ref y);
+        AddFreezeRow(tab1Content, "Nick", 0x10, FreezeType.String6, ref y);
+        AddFreezeRow(tab1Content, "aspd 255", 0x96, FreezeType.Byte, ref y);
+        AddFreezeRow(tab1Content, "aspd 65", 0x97, FreezeType.Byte, ref y);
+        AddFreezeRow(tab1Content, "Speed Float", 0x708, FreezeType.Float, ref y);
+        AddFreezeRow(tab1Content, "TAB Bell[01]Cora[23]Acc[4]", 0x4524, FreezeType.Byte, ref y);
 
-        AddFreezeRow(
-            tab1Content,
-            "Speed Float",
-            0x708,
-            FreezeType.Float,
-            ref y);
 
-        AddFreezeRow(
-            tab1Content,
-            "Detect Trap",
-            0x802,
-            FreezeType.Byte,
-            ref y);
+        // ---------------- FITUR ON / OFF (TANPA VALUE) ------------
 
-        AddFreezeRow(
-            tab1Content,
-            "Detect Invis",
-            0x801,
-            FreezeType.Byte,
-            ref y);
+        y += 8;
 
-        AddFreezeRow(
-            tab1Content,
-            "AntiStun",
-            0x804,
-            FreezeType.Byte,
-            ref y);
+        AddSectionHeader(tab1Content, "ON / OFF", ref y);
 
-        AddFreezeRow(
-            tab1Content,
-            "Anti Stun 2",
-            0x808,
-            FreezeType.Byte,
-            ref y);
-
-        AddFreezeRow(
-            tab1Content,
-            "TAB Bell[01]Cora[23]Acc[4]",
-            0x4524,
-            FreezeType.Byte,
-            ref y);
-
-        AddFreezeRow(
-            tab1Content,
-            "buta",
-            0x816,
-            FreezeType.Byte,
-            ref y);
+        AddToggleRow(tab1Content, "Detect Trap", 0x802, 1, 0, ref y);
+        AddToggleRow(tab1Content, "Detect Invis", 0x801, 1, 0, ref y);
+        AddToggleRow(tab1Content, "AntiStun", 0x804, 0, null, ref y);
+        AddToggleRow(tab1Content, "Anti Stun 2", 0x808, 0, null, ref y);
+        AddToggleRow(tab1Content, "buta", 0x816, 1, 0, ref y);
 
         // Purse Charger: [RF_Online.bin + base pointer Player] + 0x4628
-        AddFreezeRow(
-            tab1Content,
-            "Purse Charger",
-            0x4628,
-            FreezeType.Byte,
-            ref y);
+        AddToggleRow(tab1Content, "Purse Charger", 0x4628, 1, 0, ref y);
 
 
         tab1Content.Height =
             Math.Max(
                 700,
                 y + 10);
+
+        // Baca value dari game secara realtime.
+        liveTimer = new System.Windows.Forms.Timer
+        {
+            Interval = LiveIntervalMs
+        };
+
+        liveTimer.Tick += LiveTimer_Tick;
+        liveTimer.Start();
     }
 
+    private void AddSectionHeader(
+        Control parent,
+        string text,
+        ref int y)
+    {
+        parent.Controls.Add(
+            new Label
+            {
+                Text = text,
+                AutoSize = false,
+                Location = new Point(5, y),
+                Size = new Size(290, 20),
+                ForeColor = ForeColorDim
+            });
+
+        y += 24;
+    }
+
+    // Baris dengan isian value: nama, kotak value, FREEZE.
     private void AddFreezeRow(
         Control parent,
         string name,
@@ -496,421 +477,375 @@ public sealed partial class MainForm
         FreezeType type,
         ref int y)
     {
-        var label = new Label
-        {
-            Text =
-                name,
-
-            AutoSize =
-                false,
-
-            Location =
-                new Point(
-                    5,
-                    y),
-
-            Size =
-                new Size(
-                    290,
-                    20),
-
-            ForeColor =
-                ForeColorMain
-        };
-
         parent.Controls.Add(
-            label);
+            new Label
+            {
+                Text = name,
+                AutoSize = false,
+                Location = new Point(5, y),
+                Size = new Size(290, 20),
+                ForeColor = ForeColorMain
+            });
 
-        y += 19;
-
-
-        var addressLabel = new Label
-        {
-            Text =
-                "Address: -",
-
-            AutoSize =
-                false,
-
-            Location =
-                new Point(
-                    5,
-                    y),
-
-            Size =
-                new Size(
-                    290,
-                    18),
-
-            ForeColor =
-                ForeColorDim
-        };
-
-        parent.Controls.Add(
-            addressLabel);
-
-        y += 19;
-
+        y += 21;
 
         var textBox = new TextBox
         {
-            Location =
-                new Point(
-                    5,
-                    y),
-
-            Size =
-                new Size(
-                    145,
-                    25),
-
-            BackColor =
-                BackColorInput,
-
-            ForeColor =
-                ForeColorMain,
-
-            BorderStyle =
-                BorderStyle.FixedSingle
+            Location = new Point(5, y),
+            Size = new Size(205, 25),
+            BackColor = BackColorInput,
+            ForeColor = ForeColorMain,
+            BorderStyle = BorderStyle.FixedSingle
         };
 
-        parent.Controls.Add(
-            textBox);
-
-
-        var apply = new Button
-        {
-            Text =
-                "APPLY",
-
-            Location =
-                new Point(
-                    155,
-                    y),
-
-            Size =
-                new Size(
-                    58,
-                    25),
-
-            FlatStyle =
-                FlatStyle.Flat,
-
-            BackColor =
-                BackColorInput,
-
-            ForeColor =
-                ForeColorMain
-        };
-
-        apply.FlatAppearance.BorderSize =
-            0;
-
-        parent.Controls.Add(
-            apply);
-
+        parent.Controls.Add(textBox);
 
         var freeze = new CheckBox
         {
-            Text =
-                "FREEZE",
-
-            AutoSize =
-                false,
-
-            Location =
-                new Point(
-                    215,
-                    y),
-
-            Size =
-                new Size(
-                    75,
-                    25),
-
-            ForeColor =
-                ForeColorMain,
-
-            BackColor =
-                BackColorMain
+            Text = "FREEZE",
+            AutoSize = false,
+            Location = new Point(215, y),
+            Size = new Size(75, 25),
+            ForeColor = ForeColorMain,
+            BackColor = BackColorMain
         };
 
-        parent.Controls.Add(
-            freeze);
-
+        parent.Controls.Add(freeze);
 
         var entry =
-            new FreezeEntry(
-                name,
-                offset,
-                type,
-                textBox,
-                freeze,
-                addressLabel);
-
-        freezeEntries.Add(
-            entry);
-
-
-        apply.Click +=
-            (_, _) =>
+            new FreezeEntry(name, offset, type, freeze)
             {
-                ApplyEntry(
-                    entry);
+                TextBox = textBox
             };
 
-
-        freeze.CheckedChanged +=
+        textBox.TextChanged +=
             (_, _) =>
             {
-                if (freeze.Checked)
+                if (!updatingValueText)
+                    entry.Dirty = true;
+            };
+
+        // Saat sedang freeze, value baru dipakai setelah Enter
+        // atau pindah dari kotak (bukan per huruf yang diketik).
+        textBox.Leave +=
+            (_, _) => CommitValue(entry);
+
+        textBox.KeyDown +=
+            (_, e) =>
+            {
+                if (e.KeyCode == Keys.Enter)
                 {
-                    if (
-                        string.IsNullOrWhiteSpace(
-                            textBox.Text))
-                    {
-                        TryReadCurrentValue(
-                            entry);
-                    }
-
-                    if (
-                        string.IsNullOrWhiteSpace(
-                            textBox.Text))
-                    {
-                        ResetCheckBox(
-                            freeze,
-                            false);
-
-                        return;
-                    }
-
-                    if (!IsAttached())
-                    {
-                        MessageBox.Show(
-                            this,
-                            "Attach process terlebih dahulu.",
-                            "RF Tool",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Warning);
-
-                        ResetCheckBox(
-                            freeze,
-                            false);
-
-                        return;
-                    }
-
-                    if (!ApplyEntry(
-                        entry))
-                    {
-                        ResetCheckBox(
-                            freeze,
-                            false);
-
-                        return;
-                    }
-
-                    EnsureFreezeTimer();
+                    e.SuppressKeyPress = true;
+                    CommitValue(entry);
                 }
-                else
+                else if (e.KeyCode == Keys.Escape)
                 {
-                    StopFreezeTimerIfNeeded();
+                    e.SuppressKeyPress = true;
+                    entry.Dirty = false;
+                    SetValueText(entry, entry.Active ? entry.TargetText : "");
                 }
             };
 
+        RegisterFreezeEntry(entry);
 
         y += 31;
     }
 
-    // =========================================================
-    // 5. ADDRESS & BACA NILAI
-    // Resolve pointer, tampilkan address, baca nilai saat ini.
-    // =========================================================
-
-    private void UpdateAllAddresses()
+    // Baris tanpa isian value: cukup satu check box (aktif + freeze).
+    private void AddToggleRow(
+        Control parent,
+        string name,
+        long offset,
+        byte onValue,
+        byte? offValue,
+        ref int y)
     {
-        if (!IsAttached() ||
-            memory == null)
+        var check = new CheckBox
         {
-            foreach (
-                var entry
-                in freezeEntries)
+            Text = name,
+            AutoSize = false,
+            Location = new Point(5, y),
+            Size = new Size(290, 25),
+            ForeColor = ForeColorMain,
+            BackColor = BackColorMain
+        };
+
+        parent.Controls.Add(check);
+
+        RegisterFreezeEntry(
+            new FreezeEntry(name, offset, FreezeType.Byte, check)
             {
-                entry.AddressLabel.Text =
-                    "Address: -";
+                OnValue = onValue,
+                OffValue = offValue
+            });
+
+        y += 28;
+    }
+
+    private void RegisterFreezeEntry(
+        FreezeEntry entry)
+    {
+        freezeEntries.Add(entry);
+
+        entry.Freeze.CheckedChanged +=
+            (_, _) => FreezeEntry_CheckedChanged(entry);
+    }
+
+    private void FreezeEntry_CheckedChanged(
+        FreezeEntry entry)
+    {
+        if (!entry.Freeze.Checked)
+        {
+            bool wasActive = entry.Active;
+
+            entry.Active = false;
+
+            // Fitur dengan value: kembalikan ke nilai asli karakter.
+            if (wasActive &&
+                entry.TextBox != null &&
+                IsAttached())
+            {
+                RestoreOriginal(entry);
             }
 
+            // Kembalikan ke OffValue, hanya jika sebelumnya benar-benar aktif.
+            if (wasActive &&
+                entry.OffValue is byte offValue &&
+                IsAttached())
+            {
+                try
+                {
+                    features!.WritePlayerByte(entry.Offset, offValue);
+
+                    statusLabel.Text =
+                        $"Status: {entry.Name} OFF";
+                }
+                catch (Exception ex)
+                {
+                    HandleFeatureError(entry.Name, ex);
+                }
+            }
+
+            StopFreezeTimerIfNeeded();
             return;
         }
 
-        foreach (
-            var entry
-            in freezeEntries)
+        if (!IsAttached())
         {
-            try
-            {
-                IntPtr address =
-                    memory.ResolvePointer32(
-                        features!.PlayerPointerOffset,
-                        entry.Offset);
+            MessageBox.Show(
+                this,
+                "Attach process terlebih dahulu.",
+                "RF Tool",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
 
-                entry.Address =
-                    address;
+            ResetCheckBox(entry.Freeze, false);
+            return;
+        }
 
-                entry.AddressLabel.Text =
-                    $"Address: 0x{address.ToInt64():X8}";
-            }
-            catch
-            {
-                entry.Address =
-                    IntPtr.Zero;
+        if (entry.TextBox != null &&
+            !PrepareValueEntry(entry))
+        {
+            ResetCheckBox(entry.Freeze, false);
+            return;
+        }
 
-                entry.AddressLabel.Text =
-                    "Address: ERROR";
-            }
+        if (!ApplyEntry(entry))
+        {
+            ResetCheckBox(entry.Freeze, false);
+            return;
+        }
+
+        entry.Active = true;
+
+        EnsureFreezeTimer();
+    }
+
+    // Simpan nilai asli, lalu tentukan value yang akan di-freeze.
+    private bool PrepareValueEntry(
+        FreezeEntry entry)
+    {
+        try
+        {
+            string current =
+                ReadGameValue(entry, out IntPtr address);
+
+            entry.OriginalText = current;
+            entry.OriginalAddress = address;
+            entry.OwnsCapture = !features!.HasCapture(entry.Offset);
+
+            string typed = entry.TextBox!.Text.Trim();
+
+            entry.TargetText =
+                entry.Dirty && typed.Length > 0 ? typed : current;
+
+            entry.Dirty = false;
+            SetValueText(entry, entry.TargetText);
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            HandleFeatureError(entry.Name, ex);
+            return false;
         }
     }
 
-    private void UpdateEntryAddress(
+    private void RestoreOriginal(
         FreezeEntry entry)
     {
-        if (!IsAttached() ||
-            memory == null)
-        {
-            entry.Address =
-                IntPtr.Zero;
-
-            entry.AddressLabel.Text =
-                "Address: -";
-
+        if (entry.OriginalText == null)
             return;
-        }
 
         try
         {
-            IntPtr address =
-                memory.ResolvePointer32(
+            // Address berubah (ganti karakter / relog): nilai lama tidak dipakai.
+            if (memory!.ResolvePointer32(
                     features!.PlayerPointerOffset,
-                    entry.Offset);
-
-            entry.Address =
-                address;
-
-            entry.AddressLabel.Text =
-                $"Address: 0x{address.ToInt64():X8}";
-        }
-        catch
-        {
-            entry.Address =
-                IntPtr.Zero;
-
-            entry.AddressLabel.Text =
-                "Address: ERROR";
-        }
-    }
-
-    private void TryReadCurrentValue(
-        FreezeEntry entry)
-    {
-        if (!IsAttached() ||
-            memory == null)
-        {
-            return;
-        }
-
-        try
-        {
-            IntPtr address =
-                memory.ResolvePointer32(
-                    features!.PlayerPointerOffset,
-                    entry.Offset);
-
-            entry.Address =
-                address;
-
-            entry.AddressLabel.Text =
-                $"Address: 0x{address.ToInt64():X8}";
-
-
-            switch (entry.Type)
+                    entry.Offset) != entry.OriginalAddress)
             {
-                case FreezeType.String6:
-                {
-                    byte[] data =
-                        memory.ReadBytes(
-                            address,
-                            6);
+                return;
+            }
 
-                    int length = 0;
+            entry.TargetText = entry.OriginalText;
 
-                    while (
-                        length < data.Length &&
-                        data[length] != 0)
-                    {
-                        length++;
-                    }
+            if (ApplyEntry(entry))
+            {
+                if (entry.OwnsCapture)
+                    features.DropCapture(entry.Offset);
 
-                    entry.TextBox.Text =
-                        System.Text.Encoding.ASCII.GetString(
-                            data,
-                            0,
-                            length);
+                entry.Dirty = false;
+                SetValueText(entry, entry.OriginalText);
 
-                    break;
-                }
-
-
-                case FreezeType.Byte:
-
-                    entry.TextBox.Text =
-                        memory.ReadByte(
-                            address)
-                        .ToString();
-
-                    break;
-
-
-                case FreezeType.Float:
-                {
-                    byte[] data =
-                        memory.ReadBytes(
-                            address,
-                            4);
-
-                    float value =
-                        BitConverter.ToSingle(
-                            data,
-                            0);
-
-                    entry.TextBox.Text =
-                        value.ToString(
-                            System.Globalization.CultureInfo.InvariantCulture);
-
-                    break;
-                }
+                statusLabel.Text =
+                    $"Status: {entry.Name} OFF → {entry.OriginalText}";
             }
         }
-        catch
+        catch (Exception ex)
         {
-            entry.AddressLabel.Text =
-                "Address: ERROR";
+            HandleFeatureError(entry.Name, ex);
         }
     }
 
+    // Ganti value saat freeze sedang aktif.
+    private void CommitValue(
+        FreezeEntry entry)
+    {
+        if (!entry.Active || !entry.Dirty)
+            return;
+
+        entry.Dirty = false;
+
+        string previous = entry.TargetText;
+        string typed = entry.TextBox!.Text.Trim();
+
+        if (typed.Length > 0)
+        {
+            entry.TargetText = typed;
+
+            if (ApplyEntry(entry))
+                return;
+        }
+
+        entry.TargetText = previous;
+        SetValueText(entry, previous);
+    }
+
+    private void SetValueText(
+        FreezeEntry entry,
+        string text)
+    {
+        if (entry.TextBox == null || entry.TextBox.Text == text)
+            return;
+
+        updatingValueText = true;
+        entry.TextBox.Text = text;
+        updatingValueText = false;
+    }
+
+    // =========================================================
+    // 5. BACA NILAI
+    // Resolve pointer, baca nilai saat ini ke kotak value.
+    // =========================================================
+
+    private string ReadGameValue(
+        FreezeEntry entry,
+        out IntPtr address)
+    {
+        address =
+            memory!.ResolvePointer32(
+                features!.PlayerPointerOffset,
+                entry.Offset);
+
+        switch (entry.Type)
+        {
+            case FreezeType.String6:
+            {
+                byte[] data = memory.ReadBytes(address, 6);
+
+                int length = 0;
+
+                while (length < data.Length && data[length] != 0)
+                    length++;
+
+                return System.Text.Encoding.ASCII.GetString(data, 0, length);
+            }
+
+            case FreezeType.Float:
+                return BitConverter
+                    .ToSingle(memory.ReadBytes(address, 4), 0)
+                    .ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+            default:
+                return memory.ReadByte(address).ToString();
+        }
+    }
+
+    private void RefreshValue(
+        FreezeEntry entry)
+    {
+        try
+        {
+            SetValueText(entry, ReadGameValue(entry, out _));
+        }
+        catch
+        {
+            // Karakter belum masuk game: coba lagi di putaran berikutnya.
+        }
+    }
+
+    // Dipanggil saat attach.
     private void ReadAllPlayerValues()
     {
-        if (!IsAttached() ||
-            memory == null)
-        {
+        if (!IsAttached())
             return;
-        }
 
-        foreach (
-            var entry
-            in freezeEntries)
+        foreach (var entry in freezeEntries)
         {
-            TryReadCurrentValue(
-                entry);
+            if (entry.TextBox == null)
+                continue;
+
+            entry.Dirty = false;
+            RefreshValue(entry);
+        }
+    }
+
+    private void LiveTimer_Tick(
+        object? sender,
+        EventArgs e)
+    {
+        if (!IsAttached())
+            return;
+
+        foreach (var entry in freezeEntries)
+        {
+            if (entry.TextBox != null &&
+                !entry.Active &&
+                !entry.Dirty &&
+                !entry.TextBox.Focused)
+            {
+                RefreshValue(entry);
+            }
         }
     }
 
@@ -937,7 +872,7 @@ public sealed partial class MainForm
         try
         {
             string value =
-                entry.TextBox.Text.Trim();
+                entry.Value;
 
 
             switch (entry.Type)
@@ -984,16 +919,8 @@ public sealed partial class MainForm
                                 entry.Offset,
                                 byteValue);
 
-                        entry.Address =
-                            result.Address;
-
-                        entry.AddressLabel.Text =
-                            $"Address: 0x{result.Address.ToInt64():X8}";
-
                         statusLabel.Text =
-                            $"Status: {entry.Name} → " +
-                            $"0x{result.Address.ToInt64():X8} = " +
-                            $"{result.Value}";
+                            $"Status: {entry.Name} = {result.Value}";
 
                         if (
                             result.Value !=
@@ -1054,10 +981,6 @@ public sealed partial class MainForm
             }
 
 
-            UpdateEntryAddress(
-                entry);
-
-
             statusLabel.Text =
                 $"Status: Applied {entry.Name}";
 
@@ -1080,7 +1003,7 @@ public sealed partial class MainForm
             return;
 
         string value =
-            entry.TextBox.Text.Trim();
+            entry.Value;
 
         switch (entry.Type)
         {
