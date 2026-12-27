@@ -4,7 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace RFTool.PacketEditor;
+namespace MuizTool.Network;
 
 /// <summary>LoadLibraryW di proses 32-bit, bisa dipanggil dari Muiz Tool 64-bit.</summary>
 internal static class RemoteLoader

@@ -6,7 +6,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using RFTool.PacketEditor;
+using MuizTool.Network;
 
 namespace RFTool;
 
@@ -51,16 +51,16 @@ public sealed partial class MainForm
         tab.Controls.Add(host);
 
         // TOOLBAR
-        packetStartButton = PacketButton("START", StartPacketEditor);
-        packetStopButton = PacketButton("STOP", () => StopPacketEditor("Stopped"));
-        var clear = PacketButton("Clear", () => packetGrid.Rows.Clear());
-        packetPauseCheck = new CheckBox { Text = "Jeda tampilan", AutoSize = true };
+        packetStartButton = PacketButton("MULAI", StartPacketEditor);
+        packetStopButton = PacketButton("HENTIKAN", () => StopPacketEditor("Stopped"));
+        var clear = PacketButton("Bersihkan", () => packetGrid.Rows.Clear());
+        packetPauseCheck = new CheckBox { Text = "Jeda Layar", AutoSize = true };
         packetStatusLabel = new Label { Text = "Status: -", AutoSize = true, ForeColor = ForeColorDim };
         layout.Controls.Add(PacketBar(packetStartButton, packetStopButton, clear,
             packetPauseCheck, packetStatusLabel));
 
         // DAFTAR PAKET
-        packetGrid = PacketGrid("Waktu", "Fungsi", "Socket", "Panjang", "Data (hex)");
+        packetGrid = PacketGrid("Waktu", "Fungsi", "ID Socket", "Panjang", "Isi Paket (hex)");
         packetGrid.ReadOnly = true;
         packetGrid.Columns[4].FillWeight = 400;
         packetGrid.CellClick += (_, e) =>
@@ -90,16 +90,16 @@ public sealed partial class MainForm
             Width = 70, Minimum = 1, Maximum = 1000,
             BackColor = BackColorInput, ForeColor = ForeColorMain
         };
-        packetSendButton = PacketButton("Send", SendPacket);
-        packetFilterCheck = new CheckBox { Text = "Aktifkan filter di bawah", AutoSize = true };
+        packetSendButton = PacketButton("Kirim Ulang", SendPacket);
+        packetFilterCheck = new CheckBox { Text = "Pakai Daftar Ganti di Bawah", AutoSize = true };
         packetFilterCheck.CheckedChanged += (_, _) => ApplyPacketFilters();
         layout.Controls.Add(PacketBar(
-            new Label { Text = "Socket (hex)", AutoSize = true }, packetSocketBox,
-            new Label { Text = "Jumlah", AutoSize = true }, packetTimesInput,
+            new Label { Text = "ID Socket (hex)", AutoSize = true }, packetSocketBox,
+            new Label { Text = "Ulangi", AutoSize = true }, packetTimesInput,
             packetSendButton, packetFilterCheck));
 
         // FILTER
-        packetFilterGrid = PacketGrid("Cari (hex)", "Ganti (hex, panjang sama)");
+        packetFilterGrid = PacketGrid("Cari (hex)", "Ganti Jadi (hex, panjang sama)");
         packetFilterGrid.AllowUserToAddRows = true;
         packetFilterGrid.AllowUserToDeleteRows = true;
         layout.Controls.Add(packetFilterGrid);
@@ -133,7 +133,7 @@ public sealed partial class MainForm
 
         packetSession = session;
         packetStarting = true;
-        SetPacketStatus("Memuat WSPE.dat...", ForeColorDim);
+        SetPacketStatus("Menyiapkan modul jaringan...", ForeColorDim);
         UpdatePacketEditorControls();
 
         try

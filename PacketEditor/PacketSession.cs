@@ -8,7 +8,7 @@ using System.IO.Pipes;
 using System.Text;
 using System.Threading;
 
-namespace RFTool.PacketEditor;
+namespace MuizTool.Network;
 
 public sealed record Packet(DateTime Time, byte Function, int Socket, byte[] Data, bool Changed);
 

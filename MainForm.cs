@@ -509,7 +509,7 @@ public sealed partial class MainForm : Form
         // =====================================================
         var tab7 = new TabPage
         {
-            Text = "PACKET EDITOR",
+            Text = "PAKET MUIZ",
             BackColor = BackColorMain,
             ForeColor = ForeColorMain
         };
@@ -735,7 +735,7 @@ public sealed partial class MainForm : Form
 
         // Stop RF Clicker sebelum detach process
         StopRFClicker();
-        StopPacketEditor("Not attached");
+        StopPacketEditor("Belum nempel ke proses");
 
         advanced?.OnDetach();
 
